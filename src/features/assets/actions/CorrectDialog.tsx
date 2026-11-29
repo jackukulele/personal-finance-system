@@ -5,7 +5,7 @@ import { CatalogSelect } from '../../../components/CatalogSelect';
 import { DialogForm, DialogShell } from './DialogShell';
 import {
   Issues, MoneyInput, OwnerSelects, QtyInput, TextInput,
-  fmtQty, tryPercent, tryQty, tryVnd, useSubmitGuard, type BaseState,
+  fmtPercent, fmtQty, decimalsOk, tryPercent, tryQty, tryVnd, useSubmitGuard, type BaseState,
 } from '../forms/fields';
 
 export type CorrectPosition = {
@@ -27,7 +27,7 @@ export type CorrectPosition = {
 };
 
 const str = (v: unknown) => (v === null || v === undefined ? '' : String(v));
-const pct = (v: unknown) => (typeof v === 'number' || typeof v === 'string' ? fmtQty(Math.round(Number(v) * 1000) / 10) : '');
+const pct = (v: unknown) => (typeof v === 'number' || typeof v === 'string' ? fmtPercent(Number(v)) : '');
 
 export function CorrectDialog(p: { position: CorrectPosition; onClose: () => void; onDone: () => void }) {
   const { position: pos } = p;
@@ -103,6 +103,7 @@ export function CorrectDialog(p: { position: CorrectPosition; onClose: () => voi
   if (!base.openedOn) issues.push('Cần nhập ngày mở');
   if (costN === undefined || costN < 0) issues.push('Giá vốn không hợp lệ');
   if (canEditAmount && (amountN === undefined || amountN <= 0)) issues.push('Số lượng gốc phải lớn hơn 0');
+  else if (canEditAmount && qtyAsset && !decimalsOk(amountN!, 6)) issues.push('Số lượng gốc tối đa 6 chữ số thập phân');
 
   async function submit() {
     if (issues.length > 0) return;

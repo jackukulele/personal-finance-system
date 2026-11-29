@@ -4,7 +4,7 @@ import { api } from '../../../lib/api';
 import { todayVN } from '../../../domain/dates';
 import { formatVnd } from '../../../domain/money';
 import { DialogForm, DialogShell } from './DialogShell';
-import { Issues, MoneyInput, QtyInput, TextInput, fmtQty, tryQty, tryVnd, useSubmitGuard } from '../forms/fields';
+import { Issues, MoneyInput, QtyInput, TextInput, decimalsOk, fmtQty, tryQty, tryVnd, useSubmitGuard } from '../forms/fields';
 
 export type SellPosition = { id: string; assetType: 'savings' | 'cd' | 'metal'; remaining: number };
 
@@ -26,6 +26,7 @@ export function SellDialog(p: { position: SellPosition; onClose: () => void; onD
   if (!date) issues.push('Cần nhập ngày bán');
   if (quantity === undefined || quantity <= 0) issues.push('Số lượng bán phải lớn hơn 0');
   else if (quantity > position.remaining) issues.push('Không được bán vượt số còn lại');
+  else if (isMetal && !decimalsOk(quantity, 6)) issues.push('Số lượng bán tối đa 6 chữ số thập phân');
   if (proceeds === undefined || proceeds < 0) issues.push('Cần nhập tiền thu về (≥ 0)');
   if (fee === undefined || fee < 0) issues.push('Phí không hợp lệ');
   else if (proceeds !== undefined && fee > proceeds) issues.push('Phí không được vượt quá tiền thu về');

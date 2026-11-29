@@ -5,7 +5,7 @@ import { addMonths, todayVN } from '../../../domain/dates';
 import { formatVnd } from '../../../domain/money';
 import { expectedAtMaturity } from '../../../domain/savings';
 import { DialogForm, DialogShell } from './DialogShell';
-import { Issues, MoneyInput, QtyInput, TextInput, fmtQty, tryPercent, tryQty, tryVnd, useSubmitGuard } from '../forms/fields';
+import { Issues, MoneyInput, QtyInput, TextInput, fmtPercent, tryPercent, tryQty, tryVnd, useSubmitGuard } from '../forms/fields';
 
 export type RolloverPosition = {
   id: string;
@@ -14,15 +14,16 @@ export type RolloverPosition = {
   /** Fraction, e.g. 0.055. */
   annualRate: number;
   termMonths: number;
+  interestMode: 'postpaid' | 'prepaid_spent' | 'prepaid_subbook';
 };
 
 export function RolloverDialog(p: { position: RolloverPosition; onClose: () => void; onDone: () => void }) {
   const { position: pos } = p;
   const qc = useQueryClient();
   const guard = useSubmitGuard();
-  const [date, setDate] = useState(todayVN() < pos.maturityOn ? pos.maturityOn : todayVN());
+  const [date, setDate] = useState(todayVN());
   const [principalText, setPrincipalText] = useState(String(pos.remaining));
-  const [rateText, setRateText] = useState(fmtQty(Math.round(pos.annualRate * 1000) / 10));
+  const [rateText, setRateText] = useState(fmtPercent(pos.annualRate));
   const [termText, setTermText] = useState(String(pos.termMonths));
   const [maturityText, setMaturityText] = useState<string | null>(null);
 
@@ -33,8 +34,10 @@ export function RolloverDialog(p: { position: RolloverPosition; onClose: () => v
   const maturity = maturityText ?? (termOk && date ? addMonths(date, term) : '');
 
   const issues: string[] = [];
+  if (pos.interestMode !== 'postpaid') issues.push('Chỉ tái tục được sổ trả lãi cuối kỳ');
+  if (todayVN() < pos.maturityOn) issues.push('Sổ chưa đến hạn');
   if (!date) issues.push('Cần nhập ngày tái tục');
-  else if (date < pos.maturityOn) issues.push('Chưa đến ngày đáo hạn nên chưa tái tục được');
+  else if (date < pos.maturityOn) issues.push('Ngày tái tục không được trước ngày đáo hạn');
   if (principal === undefined || principal <= 0) issues.push('Tiền gốc mới phải là số nguyên lớn hơn 0');
   if (rate === undefined || rate < 0) issues.push('Cần nhập lãi suất mới');
   if (!termOk) issues.push('Kỳ hạn mới phải là số nguyên tháng lớn hơn 0');

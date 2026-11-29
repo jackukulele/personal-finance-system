@@ -56,4 +56,18 @@ describe('SellDialog', () => {
     fireEvent.change(screen.getByLabelText('Số lượng bán'), { target: { value: '100000001' } });
     expect(submit().disabled).toBe(true);
   });
+
+  test('metal quantity with more than 6 decimals is rejected', () => {
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <SellDialog position={{ id: 'p1', assetType: 'metal', remaining: 5 }} onClose={() => {}} onDone={() => {}} />
+      </QueryClientProvider>,
+    );
+    fireEvent.change(screen.getByLabelText('Tiền thu về'), { target: { value: '1000' } });
+    fireEvent.change(screen.getByLabelText('Số lượng bán'), { target: { value: '1,1234567' } });
+    expect(submit().disabled).toBe(true);
+    expect(screen.getByText(/tối đa 6 chữ số thập phân/)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Số lượng bán'), { target: { value: '1,123456' } });
+    expect(submit().disabled).toBe(false);
+  });
 });

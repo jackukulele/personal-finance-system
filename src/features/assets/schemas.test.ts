@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vitest';
+import { fmtPercent, tryPercent } from './forms/fields';
 import { cdSchema, fundBuySchema, metalSchema, savingsSchema, splitSchema } from './schemas';
 
 const savings = {
@@ -76,5 +77,15 @@ describe('splitSchema', () => {
   });
   test('fractional metal quantities sum without float drift', () => {
     expect(splitSchema(0.3).safeParse({ parts: [{ quantity: 0.1 }, { quantity: 0.2 }] }).success).toBe(true);
+  });
+});
+
+describe('fmtPercent', () => {
+  test('round-trips through tryPercent at numeric(7,5) precision', () => {
+    for (const r of [0.0475, 0.05125, 0.065, 0.05, 0, 0.1]) {
+      expect(tryPercent(fmtPercent(r))).toBe(r);
+    }
+    expect(fmtPercent(0.0475)).toBe('4,75');
+    expect(fmtPercent(0.05)).toBe('5');
   });
 });

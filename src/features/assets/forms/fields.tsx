@@ -26,6 +26,8 @@ export const tryPercent = (s: string) => {
 };
 
 export const decimalsOk = (n: number, d: number) => Math.round(n * 10 ** d) / 10 ** d === n;
+/** Rate fraction -> percent text that round-trips exactly through tryPercent (numeric(7,5)). */
+export const fmtPercent = (rate: number) => fmtQty(Math.round(rate * 100000) / 1000);
 export const fmtQty = (n: number) => String(n).replace('.', ',');
 export const fmtNum = (n: number) => n.toLocaleString('vi-VN', { maximumFractionDigits: 6 });
 

@@ -86,4 +86,27 @@ describe('CorrectDialog', () => {
     setup({ ...base, remaining: 40, assetType: 'metal', detail: {} });
     expect(screen.queryByLabelText('Số tiền / số lượng gốc')).toBeNull();
   });
+
+  test('correcting only the note does not touch annual_rate (0.0475)', async () => {
+    correctPosition.mockResolvedValue('p2');
+    setup({
+      ...base,
+      assetType: 'savings',
+      detail: { account_no: null, maturity_on: '2027-01-01', annual_rate: 0.0475 },
+    });
+    expect((screen.getByLabelText('Lãi suất (%/năm)') as HTMLInputElement).value).toBe('4,75');
+    fireEvent.change(screen.getByLabelText('Ghi chú'), { target: { value: 'x' } });
+    fireEvent.change(screen.getByLabelText('Lý do sửa'), { target: { value: 'r' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Sửa' }));
+    await waitFor(() => expect(correctPosition).toHaveBeenCalledTimes(1));
+    expect(correctPosition.mock.calls[0][0].detailPatch).toEqual({});
+  });
+
+  test('metal amount with more than 6 decimals is rejected', () => {
+    setup({ ...base, assetType: 'metal', amount: 1, remaining: 1, detail: {} });
+    fireEvent.change(screen.getByLabelText('Số tiền / số lượng gốc'), { target: { value: '1,1234567' } });
+    fireEvent.change(screen.getByLabelText('Lý do sửa'), { target: { value: 'r' } });
+    expect((screen.getByRole('button', { name: 'Sửa' }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByText(/tối đa 6 chữ số thập phân/)).toBeTruthy();
+  });
 });

@@ -62,4 +62,17 @@ describe('SplitDialog', () => {
       parts: [{ quantity: 100_000_000 }],
     });
   });
+
+  test('metal parts with more than 6 decimals are rejected', () => {
+    const qc = new QueryClient();
+    cleanup();
+    render(
+      <QueryClientProvider client={qc}>
+        <SplitDialog position={{ id: 'p1', assetType: 'metal', remaining: 1 }} onClose={() => {}} onDone={() => {}} />
+      </QueryClientProvider>,
+    );
+    fireEvent.change(qty(1), { target: { value: '1,0000001' } });
+    expect(submit().disabled).toBe(true);
+    expect(screen.getByText(/tối đa 6 chữ số thập phân/)).toBeTruthy();
+  });
 });

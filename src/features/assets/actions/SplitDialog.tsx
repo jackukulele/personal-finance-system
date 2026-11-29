@@ -6,7 +6,7 @@ import { formatVnd } from '../../../domain/money';
 import { CatalogSelect } from '../../../components/CatalogSelect';
 import { splitSchema } from '../schemas';
 import { DialogForm, DialogShell } from './DialogShell';
-import { Issues, MoneyInput, QtyInput, TextInput, fmtNum, fmtQty, secondaryBtnCls, tryQty, tryVnd, useSubmitGuard } from '../forms/fields';
+import { Issues, MoneyInput, QtyInput, TextInput, decimalsOk, fmtNum, fmtQty, secondaryBtnCls, tryQty, tryVnd, useSubmitGuard } from '../forms/fields';
 
 export type SplitPosition = { id: string; assetType: 'savings' | 'cd' | 'metal'; remaining: number };
 
@@ -44,6 +44,9 @@ export function SplitDialog(p: { position: SplitPosition; onClose: () => void; o
   });
   const issues = parsed.success ? [] : [...new Set(parsed.error.issues.map((i) => i.message))];
   if (!date) issues.push('Cần nhập ngày tách');
+  if (isMetal && parts.some((x) => { const q = parse(x.qty); return q !== undefined && !decimalsOk(q, 6); })) {
+    issues.push('Số lượng mỗi phần tối đa 6 chữ số thập phân');
+  }
   if (!isMetal && parts.some((x) => x.qty.trim() !== '' && parse(x.qty) === undefined)) {
     issues.push('Số tiền phải là số nguyên (VND)');
   }
