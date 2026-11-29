@@ -1,0 +1,34 @@
+import { describe, expect, test } from 'vitest';
+import { allocateSubbook } from './subbook';
+
+describe('allocateSubbook', () => {
+  test('brief example', () => {
+    expect(
+      allocateSubbook(
+        110_000_000,
+        [10, 20, 30, 20, 20].map((m, i) => ({ sourceId: 's' + i, amount: m * 1e6 })),
+      ).map((x) => x.value),
+    ).toEqual([11e6, 22e6, 33e6, 22e6, 22e6]);
+  });
+  test('remainder distributed, sum preserved, ties to earlier index', () => {
+    const r = allocateSubbook(100, [
+      { sourceId: 'a', amount: 1 },
+      { sourceId: 'b', amount: 1 },
+      { sourceId: 'c', amount: 1 },
+    ]);
+    expect(r.map((x) => x.value)).toEqual([34, 33, 33]);
+  });
+  test('largest fractional remainder first', () => {
+    // 10 * [1,2]/3 -> 3.33, 6.67 ; floor 3,6 ; leftover 1 -> second
+    expect(
+      allocateSubbook(10, [
+        { sourceId: 'a', amount: 1 },
+        { sourceId: 'b', amount: 2 },
+      ]).map((x) => x.value),
+    ).toEqual([3, 7]);
+  });
+  test('throws on empty or zero total', () => {
+    expect(() => allocateSubbook(10, [])).toThrow();
+    expect(() => allocateSubbook(10, [{ sourceId: 'a', amount: 0 }])).toThrow();
+  });
+});
