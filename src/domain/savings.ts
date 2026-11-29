@@ -10,15 +10,20 @@ export type Savings = {
   interestMode: InterestMode;
 };
 
-/** Lãi đơn dồn theo ngày lịch, làm tròn xuống; to < from → 0. */
+/**
+ * Lãi đơn dồn theo ngày lịch, làm tròn xuống; to < from → 0.
+ * Tính chính xác bằng BigInt (lãi suất quy về đơn vị 1e-5, khớp numeric(7,5) trong DB).
+ */
 export function accruedSimple(
   principal: number,
   annualRate: number,
   from: string,
   to: string,
 ): number {
+  if (!Number.isSafeInteger(principal)) throw new Error('Gốc phải là số nguyên');
   const days = Math.max(0, daysBetween(from, to));
-  return Math.floor((principal * annualRate * days) / 365);
+  const rate = BigInt(Math.round(annualRate * 1e5));
+  return Number((BigInt(principal) * rate * BigInt(days)) / (365n * 100_000n));
 }
 
 /** Số tiền nhận khi đáo hạn: postpaid = gốc + lãi; prepaid = gốc (lãi đã nhận trước). */

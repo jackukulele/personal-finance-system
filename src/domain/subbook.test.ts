@@ -31,4 +31,23 @@ describe('allocateSubbook', () => {
     expect(() => allocateSubbook(10, [])).toThrow();
     expect(() => allocateSubbook(10, [{ sourceId: 'a', amount: 0 }])).toThrow();
   });
+  test('exact at large scale', () => {
+    const r = allocateSubbook(
+      5_000_000_000,
+      [3_333_333_333, 3_333_333_333, 3_333_333_334].map((amount, i) => ({ sourceId: 's' + i, amount })),
+    ).map((x) => x.value);
+    expect(r.every(Number.isInteger)).toBe(true);
+    expect(r.reduce((a, b) => a + b)).toBe(5_000_000_000);
+  });
+  test('previously overflowing case sums exactly', () => {
+    const r = allocateSubbook(
+      200_000_000,
+      [50_000_000, 70_000_001, 79_999_999].map((amount, i) => ({ sourceId: 's' + i, amount })),
+    ).map((x) => x.value);
+    expect(r.reduce((a, b) => a + b)).toBe(200_000_000);
+  });
+  test('non-integer input throws', () => {
+    expect(() => allocateSubbook(10.5, [{ sourceId: 'a', amount: 1 }])).toThrow();
+    expect(() => allocateSubbook(10, [{ sourceId: 'a', amount: 1.5 }])).toThrow();
+  });
 });
