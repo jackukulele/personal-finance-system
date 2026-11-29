@@ -391,3 +391,149 @@ describe('savings expected + rollover', () => {
     );
   });
 });
+
+describe('fix round 1', () => {
+  const splitQ = (db: PGlite, id: string, parts: unknown[]) =>
+    q<{ ids: string[] }>(db, 'select split_position($1, $2, $3::jsonb) as ids', [
+      id,
+      '2026-05-02',
+      JSON.stringify(parts),
+    ]);
+
+  test('partial sell reduces cost basis and records cost_basis; split after sell splits remaining cost', async () => {
+    const db = await createTestDb();
+    const id = await createMetal(db);
+    await sell(db, id, 2, 310_000_000);
+    const p = await pos(db, id);
+    expect(toNum(p.cost)).toBe(450_000_000);
+    const t = await q<{ cost_basis: string }>(
+      db,
+      "select cost_basis from transactions where position_id = $1 and kind = 'sell'",
+      [id],
+    );
+    expect(toNum(t[0].cost_basis)).toBe(300_000_000);
+    const r = await splitQ(db, id, [{ quantity: 1 }, { quantity: 2 }]);
+    const costs = (await Promise.all(r[0].ids.map((i) => pos(db, i)))).map((k) => toNum(k.cost));
+    expect(costs).toEqual([150_000_000, 300_000_000]);
+  });
+
+  test('selling everything ends with cost 0 and full cost_basis', async () => {
+    const db = await createTestDb();
+    const id = await createMetal(db, { quantity: 3, total: 10_000_001 });
+    await sell(db, id, 1, 1);
+    await sell(db, id, 2, 1);
+    expect(toNum((await pos(db, id)).cost)).toBe(0);
+    const t = await q<{ cost_basis: string }>(
+      db,
+      "select cost_basis from transactions where position_id = $1 and kind = 'sell' order by created_at",
+      [id],
+    );
+    expect(t.reduce((a, x) => a + toNum(x.cost_basis), 0)).toBe(10_000_001);
+  });
+
+  test('correct after partial sell: new amount = old remaining, cost = old cost', async () => {
+    const db = await createTestDb();
+    const id = await createMetal(db);
+    await sell(db, id, 2, 310_000_000);
+    const r = await q<{ id: string }>(db, 'select correct_position($1, $2::jsonb, $3::jsonb, $4) as id', [
+      id,
+      JSON.stringify({ note: 'n' }),
+      '{}',
+      'fix',
+    ]);
+    const n = await pos(db, r[0].id);
+    expect(toNum(n.amount)).toBe(3);
+    expect(toNum(n.remaining)).toBe(3);
+    expect(toNum(n.cost)).toBe(450_000_000);
+  });
+
+  test('correct writes a linked internal txn on the old position', async () => {
+    const db = await createTestDb();
+    const id = await createMetal(db);
+    const r = await q<{ id: string }>(db, 'select correct_position($1, $2::jsonb, $3::jsonb, $4) as id', [
+      id,
+      '{}',
+      '{}',
+      'why',
+    ]);
+    const oldT = (await txns(db, id)).find((x) => x.kind === 'correct')!;
+    expect(oldT.is_internal).toBe(true);
+    expect(toNum(oldT.cash)).toBe(0);
+    expect(toNum(oldT.quantity)).toBe(5);
+    const link = await q<{ ok: boolean }>(
+      db,
+      `select exists (
+         select 1 from transactions o join transactions n on n.id = o.related_txn_id
+         where o.position_id = $1 and n.position_id = $2 and n.kind = 'correct') as ok`,
+      [id, r[0].id],
+    );
+    expect(link[0].ok).toBe(true);
+  });
+
+  test('split prorates prepaid_interest exactly', async () => {
+    const db = await createTestDb();
+    const id = await createSavings(
+      db,
+      {},
+      { interest_mode: 'prepaid_spent', prepaid_interest: 1_000_001 },
+    );
+    const r = await splitQ(db, id, [{ quantity: 60_000_000 }, { quantity: 40_000_000 }]);
+    const d = await q<{ prepaid_interest: string }>(
+      db,
+      'select prepaid_interest from savings_details where position_id = any($1) order by prepaid_interest',
+      [r[0].ids],
+    );
+    const vals = d.map((x) => toNum(x.prepaid_interest));
+    expect(vals.reduce((a, b) => a + b, 0)).toBe(1_000_001);
+    expect(vals).toEqual([400_000, 600_001]);
+  });
+
+  test('split prorates cd expected_at_maturity exactly', async () => {
+    const db = await createTestDb();
+    const tid = await asUser(db, aal2, async (tx) => {
+      const res = await tx.query<{ id: string }>('select save_rate_table($1, $2::jsonb, null) as id', [
+        'VCB',
+        JSON.stringify([{ unit: 'month', from_n: 1, to_n: 6, annual_rate: 0.05 }]),
+      ]);
+      return res.rows[0].id;
+    });
+    const cd = await q<{ id: string }>(db, 'select create_cd($1::jsonb, $2::jsonb) as id', [
+      JSON.stringify({ opened_on: '2026-03-01', principal: 100_000_000 }),
+      JSON.stringify({
+        maturity_on: '2026-09-01',
+        rate_table_id: tid,
+        expected_at_maturity: 102_500_001,
+      }),
+    ]);
+    const r = await splitQ(db, cd[0].id, [{ quantity: 60_000_000 }, { quantity: 40_000_000 }]);
+    const d = await q<{ expected_at_maturity: string }>(
+      db,
+      'select expected_at_maturity from cd_details where position_id = any($1) order by expected_at_maturity',
+      [r[0].ids],
+    );
+    const vals = d.map((x) => toNum(x.expected_at_maturity));
+    expect(vals.reduce((a, b) => a + b, 0)).toBe(102_500_001);
+    expect(vals).toEqual([41_000_000, 61_500_001]);
+  });
+
+  test('whole-number and sign validation', async () => {
+    const db = await createTestDb();
+    const m = await createMetal(db);
+    const s = await createSavings(db);
+    await expect(sell(db, m, 1, 100.5)).rejects.toThrow('amount must be a whole number of VND');
+    await expect(sell(db, m, 1, 100, 0.5)).rejects.toThrow('amount must be a whole number of VND');
+    await expect(sell(db, s, 1000.5, 1000)).rejects.toThrow('amount must be a whole number of VND');
+    await expect(splitQ(db, s, [{ quantity: 50_000_000.5 }, { quantity: 49_999_999.5 }])).rejects.toThrow(
+      'amount must be a whole number of VND',
+    );
+    await expect(
+      q(db, 'select correct_position($1, $2::jsonb, $3::jsonb, $4)', [m, '{"cost":-1}', '{}', 'x']),
+    ).rejects.toThrow('cost must not be negative');
+    await expect(
+      q(db, 'select correct_position($1, $2::jsonb, $3::jsonb, $4)', [s, '{"amount":0}', '{}', 'x']),
+    ).rejects.toThrow('quantity must be positive');
+    await expect(
+      q(db, 'select rollover_savings($1, $2, $3, $4, $5, $6)', [s, '2026-07-01', 100.5, 0.07, '2027-01-01', 6]),
+    ).rejects.toThrow('amount must be a whole number of VND');
+  });
+});
