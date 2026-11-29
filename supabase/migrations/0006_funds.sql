@@ -167,6 +167,23 @@ declare
   d fund_sub_accounts;
   result uuid[] := '{}';
 begin
+  if mode is null or mode not in ('sell', 'book') then
+    raise exception 'invalid mode';
+  end if;
+  if units is null or units <= 0 then
+    raise exception 'quantity must be positive';
+  end if;
+  if mode = 'sell' then
+    if proceeds is null or proceeds < 0 or fee is null or fee < 0 then
+      raise exception 'proceeds and fee must not be negative';
+    end if;
+    if proceeds <> trunc(proceeds) or fee <> trunc(fee) then
+      raise exception 'amount must be a whole number of VND';
+    end if;
+    if fee > proceeds then
+      raise exception 'fee must not exceed proceeds';
+    end if;
+  end if;
   if mode = 'book' then
     select * into d from fund_sub_accounts fs where fs.id = to_sub;
     if d.id is null then
@@ -199,13 +216,15 @@ begin
   n := coalesce(array_length(takes, 1), 0);
 
   if mode = 'sell' then
+    -- net (proceeds - fee) and fee are each split pro-rata by units (floor, leftover to the
+    -- first lot); splitting the net keeps every lot's cash >= 0 because fee <= proceeds.
     for i in 1..n loop
-      p_alloc := p_alloc || floor(proceeds * takes[i] / units);
+      p_alloc := p_alloc || floor((proceeds - fee) * takes[i] / units);
       f_alloc := f_alloc || floor(fee * takes[i] / units);
       p_sum := p_sum + p_alloc[i];
       f_sum := f_sum + f_alloc[i];
     end loop;
-    p_alloc[1] := p_alloc[1] + (proceeds - p_sum);
+    p_alloc[1] := p_alloc[1] + ((proceeds - fee) - p_sum);
     f_alloc[1] := f_alloc[1] + (fee - f_sum);
   end if;
 
@@ -235,7 +254,7 @@ begin
 
     if mode = 'sell' then
       insert into transactions (position_id, kind, occurred_on, quantity, cash, fee, cost_basis)
-      values (lot.id, 'sell', on_date, taken, p_alloc[i] - f_alloc[i], f_alloc[i], consumed)
+      values (lot.id, 'sell', on_date, taken, p_alloc[i], f_alloc[i], consumed)
       returning id into txn;
       result := result || txn;
     else
@@ -284,6 +303,9 @@ begin
   end if;
   if proceeds <> trunc(proceeds) or fee <> trunc(fee) then
     raise exception 'amount must be a whole number of VND';
+  end if;
+  if fee > proceeds then
+    raise exception 'fee must not exceed proceeds';
   end if;
   perform 1 from fund_sub_accounts fs where fs.id = sub_account_id;
   if not found then
@@ -366,3 +388,128 @@ grant execute on function
   fund_sell(uuid, text, date, numeric, numeric, numeric),
   fund_transfer(uuid, uuid, text, date, numeric, text, numeric, numeric, numeric, numeric)
   to authenticated;
+
+-- correct_position: same as 0005 plus fund lots (fund_details; owner/sub-account fields locked).
+-- platform_txn_ref, note, amount, cost. detail_patch: existing columns of the detail table.
+create or replace function correct_position(
+  position_id uuid, base_patch jsonb, detail_patch jsonb, reason text)
+returns uuid
+language plpgsql
+as $$
+declare
+  p positions;
+  k text;
+  v jsonb;
+  new_amount numeric;
+  new_cost numeric;
+  new_open date;
+  nb jsonb;
+  child positions;
+  dtable text;
+  cash_delta numeric;
+  occurred date;
+  new_txn_id uuid;
+  today date := (now() at time zone 'Asia/Ho_Chi_Minh')::date;
+begin
+  select * into p from positions where id = position_id for update;
+  if p.id is null then
+    raise exception 'position not found';
+  end if;
+  if p.status <> 'open' then
+    raise exception 'position is not open';
+  end if;
+  base_patch := coalesce(base_patch, '{}'::jsonb);
+  detail_patch := coalesce(detail_patch, '{}'::jsonb);
+
+  for k in select jsonb_object_keys(base_patch) loop
+    if k not in ('opened_on', 'legal_owner_id', 'real_owner_id', 'manager_id', 'purpose_id',
+                 'platform_id', 'platform_txn_ref', 'note', 'amount', 'cost') then
+      raise exception 'unknown field %', k;
+    end if;
+  end loop;
+
+  dtable := case p.asset_type
+    when 'savings' then 'savings_details'
+    when 'cd' then 'cd_details'
+    when 'metal' then 'metal_details'
+    when 'fund_lot' then 'fund_details'
+    else null end;
+  if dtable is null then
+    raise exception 'no detail copier for asset type %', p.asset_type;
+  end if;
+  if p.asset_type = 'fund_lot' then
+    -- owner / purpose / platform fields mirror the sub-account; moving them is a transfer
+    if base_patch ?| array['legal_owner_id', 'real_owner_id', 'manager_id', 'purpose_id', 'platform_id']
+       or detail_patch ?| array['sub_account_id', 'fund_code'] then
+      raise exception 'use fund_transfer to change sub-account or owner';
+    end if;
+  end if;
+  for k in select jsonb_object_keys(detail_patch) loop
+    if k in ('position_id', 'owner_id') or not exists (
+      select 1 from pg_attribute
+      where attrelid = dtable::regclass and attname = k and attnum > 0 and not attisdropped) then
+      raise exception 'unknown field %', k;
+    end if;
+  end loop;
+
+  if base_patch ? 'amount' and p.remaining <> p.amount then
+    raise exception 'cannot correct amount after partial sell';
+  end if;
+
+  if base_patch ? 'amount' then
+    new_amount := (base_patch->>'amount')::numeric;
+    if new_amount is null or new_amount <= 0 then
+      raise exception 'quantity must be positive';
+    end if;
+    if p.asset_type in ('savings', 'cd') and new_amount <> trunc(new_amount) then
+      raise exception 'amount must be a whole number of VND';
+    end if;
+  end if;
+  if base_patch ? 'cost' then
+    new_cost := (base_patch->>'cost')::numeric;
+    if new_cost is null or new_cost < 0 then
+      raise exception 'cost must not be negative';
+    end if;
+    if new_cost <> trunc(new_cost) then
+      raise exception 'amount must be a whole number of VND';
+    end if;
+  end if;
+
+  new_amount := coalesce(new_amount, p.remaining);
+  new_cost := coalesce(new_cost, p.cost);
+  new_open := coalesce((base_patch->>'opened_on')::date, p.opened_on);
+
+  nb := jsonb_build_object(
+    'opened_on', p.opened_on,
+    'legal_owner_id', p.legal_owner_id, 'real_owner_id', p.real_owner_id,
+    'manager_id', p.manager_id, 'purpose_id', p.purpose_id, 'platform_id', p.platform_id,
+    'platform_txn_ref', p.platform_txn_ref, 'note', p.note)
+    || (base_patch - 'amount' - 'cost');
+
+  child := _insert_position(p.asset_type, nb, new_amount, new_cost);
+  update positions set parent_id = p.id where id = child.id;
+  perform _copy_details(p.id, child.id);
+
+  for k, v in select * from jsonb_each(detail_patch) loop
+    execute format(
+      'update %1$I set %2$I = (jsonb_populate_record(null::%1$I, jsonb_build_object(%2$L, %3$L::jsonb))).%2$I where position_id = %4$L',
+      dtable, k, v::text, child.id);
+  end loop;
+
+  update positions set status = 'closed', close_reason = 'corrected', remaining = 0,
+      closed_on = today
+    where id = p.id;
+
+  cash_delta := -(new_cost - p.cost);
+  occurred := case when new_cost <> p.cost then new_open
+                   else today end;
+  insert into transactions (position_id, kind, occurred_on, quantity, cash, note)
+  values (child.id, 'correct', occurred, new_amount, cash_delta, reason)
+  returning id into new_txn_id;
+  insert into transactions (
+    position_id, kind, occurred_on, quantity, cash, is_internal, related_txn_id, note)
+  values (p.id, 'correct', today, p.remaining, 0, true, new_txn_id, reason);
+
+  return child.id;
+end
+$$;

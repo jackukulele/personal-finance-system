@@ -358,4 +358,94 @@ describe('funds', () => {
       q(db, `select fund_transfer($1, $2, 'VESAF', '2026-03-01', 25, 'book')`, [s1, s2]),
     ).rejects.toThrow('cannot sell more than remaining');
   });
+
+  test('correct_position corrects a fund lot cost and unit_price; FIFO still orders by opened_on', async () => {
+    const { db, s1, l1, l2 } = await setup();
+    const r = await q<{ id: string }>(
+      db,
+      `select correct_position($1, '{"cost": 150000}'::jsonb, '{"unit_price": 12345}'::jsonb, 'typo') as id`,
+      [l1],
+    );
+    const n = r[0].id;
+    expect(await pos(db, l1)).toMatchObject({ status: 'closed', close_reason: 'corrected' });
+    const p = await pos(db, n);
+    expect(p).toMatchObject({ status: 'open', parent_id: l1, opened_on: '2020-01-01' });
+    expect([toNum(p.remaining), toNum(p.cost)]).toEqual([10, 150_000]);
+    const d = await q<{ sub_account_id: string; fund_code: string; unit_price: string }>(
+      db,
+      'select sub_account_id, fund_code, unit_price from fund_details where position_id = $1',
+      [n],
+    );
+    expect(d[0].sub_account_id).toBe(s1);
+    expect(d[0].fund_code).toBe('VESAF');
+    expect(toNum(d[0].unit_price)).toBe(12_345);
+    // FIFO sells the corrected (oldest) lot first
+    await q(db, `select fund_sell($1, 'VESAF', '2026-03-01', 10, 1000, 0)`, [s1]);
+    expect((await pos(db, n)).status).toBe('closed');
+    expect(toNum((await pos(db, l2)).remaining)).toBe(10);
+    const c = await q<{ cost: string }>(db, 'select cost from lot_consumptions');
+    expect(toNum(c[0].cost)).toBe(150_000);
+  });
+
+  test('correct_position on fund lot rejects sub-account, fund_code and owner patches', async () => {
+    const { db, l1 } = await setup();
+    const s2 = await sub(db, 'S2');
+    await expect(
+      q(db, `select correct_position($1, '{}'::jsonb, jsonb_build_object('sub_account_id', $2::text), 'x')`, [
+        l1,
+        s2,
+      ]),
+    ).rejects.toThrow('use fund_transfer to change sub-account or owner');
+    await expect(
+      q(db, `select correct_position($1, '{}'::jsonb, '{"fund_code":"ZZZ"}'::jsonb, 'x')`, [l1]),
+    ).rejects.toThrow('use fund_transfer to change sub-account or owner');
+    await expect(
+      q(db, `select correct_position($1, jsonb_build_object('purpose_id', $2::text), '{}'::jsonb, 'x')`, [
+        l1,
+        s2,
+      ]),
+    ).rejects.toThrow('use fund_transfer to change sub-account or owner');
+  });
+
+  test('_fund_take / _fund_buy guards: negative units and invalid mode', async () => {
+    const { db, s1 } = await setup();
+    await expect(
+      q(db, `select _fund_take($1, null, 'VESAF', '2026-03-01', -5, 0, 0, 'sell')`, [s1]),
+    ).rejects.toThrow('quantity must be positive');
+    await expect(
+      q(db, `select _fund_take($1, null, 'VESAF', '2026-03-01', 5, 0, 0, 'bogus')`, [s1]),
+    ).rejects.toThrow('invalid mode');
+    await expect(
+      q(db, `select _fund_buy($1, '2026-03-01', 'VESAF', -1, 100, 1000, null, null, null)`, [s1]),
+    ).rejects.toThrow('quantity must be positive');
+  });
+
+  test('fund_sell rejects fee above proceeds; per-lot cash never negative', async () => {
+    const { db, s1 } = await setup();
+    await expect(
+      q(db, `select fund_sell($1, 'VESAF', '2026-03-01', 5, 10, 11)`, [s1]),
+    ).rejects.toThrow('fee must not exceed proceeds');
+    const db3 = await createTestDb();
+    const s = await sub(db3, 'S');
+    await buy(db3, s, '2020-01-01', 1, 100);
+    await buy(db3, s, '2021-01-01', 1, 100);
+    await buy(db3, s, '2022-01-01', 1, 100);
+    await q(db3, `select fund_sell($1, 'VESAF', '2026-03-01', 3, 10, 10)`, [s]);
+    const t = await q<{ cash: string; fee: string }>(db3, `select cash, fee from transactions where kind = 'sell'`);
+    expect(t).toHaveLength(3);
+    expect(t.every((x) => toNum(x.cash) >= 0)).toBe(true);
+    expect(t.reduce((a, x) => a + toNum(x.cash), 0)).toBe(0);
+    expect(t.reduce((a, x) => a + toNum(x.fee), 0)).toBe(10);
+    // proceeds 3, fee 2 over 3 lots: naive pro-rata would give the first lot negative cash
+    const db4 = await createTestDb();
+    const s4 = await sub(db4, 'S');
+    await buy(db4, s4, '2020-01-01', 1, 100);
+    await buy(db4, s4, '2021-01-01', 1, 100);
+    await buy(db4, s4, '2022-01-01', 1, 100);
+    await q(db4, `select fund_sell($1, 'VESAF', '2026-03-01', 3, 3, 2)`, [s4]);
+    const t4 = await q<{ cash: string; fee: string }>(db4, `select cash, fee from transactions where kind = 'sell'`);
+    expect(t4.every((x) => toNum(x.cash) >= 0)).toBe(true);
+    expect(t4.reduce((a, x) => a + toNum(x.cash), 0)).toBe(1);
+    expect(t4.reduce((a, x) => a + toNum(x.fee), 0)).toBe(2);
+  });
 });
