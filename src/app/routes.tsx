@@ -9,6 +9,8 @@ import { supabase } from '../lib/supabase';
 import { CatalogsPage } from '../features/catalogs/CatalogsPage';
 import { RateTablesPage } from '../features/cd/RateTablesPage';
 import { ManualPricesPage } from '../features/prices/ManualPricesPage';
+import { NewAssetPage } from '../features/assets/NewAssetPage';
+import { SubAccountsPage } from '../features/funds/SubAccountsPage';
 
 function Placeholder({ title }: { title: string }) {
   return (
@@ -23,6 +25,7 @@ const MORE_LINKS = [
   { to: '/more/catalog', label: 'Danh mục' },
   { to: '/more/rates', label: 'Bảng lãi' },
   { to: '/more/prices', label: 'Giá' },
+  { to: '/more/funds', label: 'Tiểu khoản quỹ' },
   { to: '/more/import-export', label: 'Import / Export' },
   { to: '/more/login-log', label: 'Nhật ký đăng nhập' },
 ] as const;
@@ -90,13 +93,15 @@ export function AppRoutes() {
         }
       >
         <Route index element={<Placeholder title="Tài sản" />} />
-        <Route path="add" element={<Placeholder title="Thêm" />} />
+        <Route path="add" element={<NewAssetPage />} />
+        <Route path="assets/:id" element={<Placeholder title="Chi tiết tài sản" />} />
         <Route path="cashflows" element={<Placeholder title="Thu/Chi" />} />
         <Route path="bank-accounts" element={<Placeholder title="Danh bạ QR" />} />
         <Route path="more" element={<MorePage />} />
         <Route path="more/catalog" element={<CatalogsPage />} />
         <Route path="more/rates" element={<RateTablesPage />} />
         <Route path="more/prices" element={<ManualPricesPage />} />
+        <Route path="more/funds" element={<SubAccountsPage />} />
         <Route path="more/import-export" element={<Placeholder title="Import / Export" />} />
         <Route path="more/login-log" element={<LoginLogPage />} />
       </Route>
