@@ -5,5 +5,8 @@ export default defineConfig({
     include: ['tests/**/*.test.ts', 'src/**/*.test.{ts,tsx}'],
     testTimeout: 30000,
     hookTimeout: 30000,
+    // Each worker boots PGlite (WASM); too many in parallel starve each other on laptops.
+    maxWorkers: 4,
+    setupFiles: ['tests/db/close-after-each.ts'],
   },
 });

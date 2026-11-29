@@ -8,21 +8,48 @@ const migrationsDir = join(here, '..', '..', 'supabase', 'migrations');
 
 export type TestUser = { sub: string; aal: 'aal1' | 'aal2' };
 
-/** Fresh in-memory DB: auth stubs first, then every migration in filename order. */
-export async function createTestDb(): Promise<PGlite> {
+async function buildTemplate(): Promise<Blob | File> {
   const db = new PGlite();
-  await db.exec(readFileSync(join(here, 'auth-stubs.sql'), 'utf8'));
-  const files = readdirSync(migrationsDir)
-    .filter((f) => f.endsWith('.sql'))
-    .sort();
-  for (const f of files) {
-    try {
-      await db.exec(readFileSync(join(migrationsDir, f), 'utf8'));
-    } catch (e) {
-      throw new Error(`migration ${f} failed: ${(e as Error).message}`, { cause: e });
+  try {
+    await db.exec(readFileSync(join(here, 'auth-stubs.sql'), 'utf8'));
+    const files = readdirSync(migrationsDir)
+      .filter((f) => f.endsWith('.sql'))
+      .sort();
+    for (const f of files) {
+      try {
+        await db.exec(readFileSync(join(migrationsDir, f), 'utf8'));
+      } catch (e) {
+        throw new Error(`migration ${f} failed: ${(e as Error).message}`, { cause: e });
+      }
     }
+    return await db.dumpDataDir('none');
+  } finally {
+    await db.close();
   }
+}
+
+// Migrated data dir, built once per worker module instance. Each test still
+// gets its own isolated PGlite loaded from this immutable snapshot.
+let template: Promise<Blob | File> | undefined;
+
+/** Fresh isolated in-memory DB: auth stubs + every migration (via a per-worker migrated template). */
+export async function createTestDb(): Promise<PGlite> {
+  template ??= buildTemplate().catch((e) => {
+    template = undefined; // don't cache a failure
+    throw e;
+  });
+  const db = new PGlite({ loadDataDir: await template });
+  opened.add(db);
   return db;
+}
+
+const opened = new Set<PGlite>();
+
+/** Close every DB handed out by createTestDb (called after each test). */
+export async function closeTestDbs(): Promise<void> {
+  const dbs = [...opened];
+  opened.clear();
+  await Promise.all(dbs.map((d) => d.close().catch(() => {})));
 }
 
 /** Run fn in a transaction as an authenticated Supabase user (RLS applies). */
