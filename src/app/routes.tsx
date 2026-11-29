@@ -11,6 +11,8 @@ import { RateTablesPage } from '../features/cd/RateTablesPage';
 import { ManualPricesPage } from '../features/prices/ManualPricesPage';
 import { NewAssetPage } from '../features/assets/NewAssetPage';
 import { SubAccountsPage } from '../features/funds/SubAccountsPage';
+import { AssetsPage } from '../features/assets/AssetsPage';
+import { AssetDetailPage } from '../features/assets/AssetDetailPage';
 
 function Placeholder({ title }: { title: string }) {
   return (
@@ -92,9 +94,9 @@ export function AppRoutes() {
           </RequireAal2>
         }
       >
-        <Route index element={<Placeholder title="Tài sản" />} />
+        <Route index element={<AssetsPage />} />
         <Route path="add" element={<NewAssetPage />} />
-        <Route path="assets/:id" element={<Placeholder title="Chi tiết tài sản" />} />
+        <Route path="assets/:id" element={<AssetDetailPage />} />
         <Route path="cashflows" element={<Placeholder title="Thu/Chi" />} />
         <Route path="bank-accounts" element={<Placeholder title="Danh bạ QR" />} />
         <Route path="more" element={<MorePage />} />
