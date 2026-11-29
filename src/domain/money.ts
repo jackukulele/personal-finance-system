@@ -1,25 +1,42 @@
 /** Tiền VND: số nguyên. Số lượng (vàng/CCQ): số thập phân. */
 
-/** Chuyển chuỗi số tiền người dùng nhập (có . , khoảng trắng, đ, ₫, VND) thành số nguyên. */
+/**
+ * Chuyển chuỗi số tiền người dùng nhập thành số nguyên.
+ * Chấp nhận: chữ số thuần; nhóm nghìn đồng nhất (nhóm 3 chữ số, bằng `.` hoặc `,`);
+ * đuôi thập phân toàn số 0 dùng dấu còn lại (vd "1.500.000,00"). Mọi dạng khác → lỗi.
+ * Khoảng trắng và đ/₫/VND/VNĐ được bỏ qua.
+ */
 export function parseVnd(s: string): number {
-  const cleaned = s.replace(/[.,\s]|[đĐ₫]|vnd/gi, '');
-  if (!/^-?\d+$/.test(cleaned)) {
+  const body = s.replace(/vn[đĐ]|vnd|[đĐ₫]/gi, '').replace(/\s+/g, '');
+  const m = /^(-?)(?:(\d{1,3}(?:\.\d{3})+)|(\d{1,3}(?:,\d{3})+)|(\d+))(?:([.,])0+)?$/.exec(body);
+  if (!m) {
     throw new Error('Số tiền không hợp lệ: ' + s);
   }
-  const n = Number(cleaned);
+  const [, sign, dotGroup, commaGroup, plain, tailSep] = m;
+  const groupSep = dotGroup !== undefined ? '.' : commaGroup !== undefined ? ',' : undefined;
+  if (groupSep !== undefined && tailSep === groupSep) {
+    throw new Error('Số tiền không hợp lệ: ' + s);
+  }
+  const digits = (dotGroup ?? commaGroup ?? plain).replace(/[.,]/g, '');
+  const n = Number(sign + digits);
   if (!Number.isSafeInteger(n)) {
     throw new Error('Số tiền không hợp lệ: ' + s);
   }
   return n;
 }
 
-/** Số lượng: `.` là phân cách nghìn, `,` là dấu thập phân. */
+/**
+ * Số lượng: `.` chỉ là phân cách nghìn (nhóm 3 chữ số); `,` là dấu thập phân duy nhất,
+ * đứng sau mọi dấu `.`. Mọi dạng khác (vd "1.5", "1,234.5") → lỗi.
+ */
 export function parseQuantity(s: string): number {
-  const normalized = s.replace(/[.\s]/g, '').replace(',', '.');
-  if (!/^-?\d+(\.\d+)?$/.test(normalized)) {
+  const m = /^(-?)(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d+))?$/.exec(s.trim());
+  if (!m) {
     throw new Error('Số lượng không hợp lệ: ' + s);
   }
-  return Number(normalized);
+  const [, sign, intPart, dec] = m;
+  const digits = intPart.replace(/\./g, '');
+  return Number(sign + digits + (dec !== undefined ? '.' + dec : ''));
 }
 
 /** Định dạng VND dạng `1.500.000 ₫` (khoảng trắng thường trước ₫). */
