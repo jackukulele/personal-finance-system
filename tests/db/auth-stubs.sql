@@ -18,7 +18,9 @@ $$;
 create or replace function auth.uid() returns uuid
 language sql stable
 as $$
-  select nullif(current_setting('request.jwt.claims', true)::json->>'sub', '')::uuid
+  select nullif(
+    (coalesce(nullif(current_setting('request.jwt.claims', true), ''), '{}')::json)->>'sub', ''
+  )::uuid
 $$;
 
 create or replace function auth.jwt() returns jsonb

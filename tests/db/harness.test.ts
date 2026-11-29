@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { asService, asUser, createTestDb } from './harness';
+import { asAnon, asService, asUser, createTestDb } from './harness';
 
 const U1 = '11111111-1111-1111-1111-111111111111';
 
@@ -54,5 +54,23 @@ describe('db harness', () => {
       "select rolname from pg_roles where rolname in ('anon','authenticated','service_role') order by 1",
     );
     expect(r.rows.map((x) => x.rolname)).toEqual(['anon', 'authenticated', 'service_role']);
+  });
+
+  test('role and claims do not leak after asUser returns', async () => {
+    const db = await createTestDb();
+    await asUser(db, { sub: U1, aal: 'aal2' }, (tx) => tx.query('select 1'));
+    const r = await asService(db, (tx) =>
+      tx.query<{ u: string; id: string | null }>('select current_user as u, auth.uid() as id'),
+    );
+    expect(r.rows[0].u).not.toBe('authenticated');
+    expect(r.rows[0].id).toBeNull();
+  });
+
+  test('asAnon runs as anon with no claims', async () => {
+    const db = await createTestDb();
+    const r = await asAnon(db, (tx) =>
+      tx.query<{ u: string; id: string | null }>('select current_user as u, auth.uid() as id'),
+    );
+    expect(r.rows[0]).toEqual({ u: 'anon', id: null });
   });
 });

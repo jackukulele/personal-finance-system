@@ -19,7 +19,7 @@ export async function createTestDb(): Promise<PGlite> {
     try {
       await db.exec(readFileSync(join(migrationsDir, f), 'utf8'));
     } catch (e) {
-      throw new Error(`migration ${f} failed: ${(e as Error).message}`);
+      throw new Error(`migration ${f} failed: ${(e as Error).message}`, { cause: e });
     }
   }
   return db;
@@ -43,4 +43,12 @@ export function asUser<T>(
 /** Run fn in a transaction as superuser (bypasses RLS; for seeding). */
 export function asService<T>(db: PGlite, fn: (tx: Transaction) => Promise<T>): Promise<T> {
   return db.transaction(fn);
+}
+
+/** Run fn in a transaction as the unauthenticated `anon` role (no claims). */
+export function asAnon<T>(db: PGlite, fn: (tx: Transaction) => Promise<T>): Promise<T> {
+  return db.transaction(async (tx) => {
+    await tx.query('set local role anon');
+    return fn(tx);
+  });
 }
