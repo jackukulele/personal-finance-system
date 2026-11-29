@@ -6,6 +6,9 @@ import { LoginPage } from '../features/auth/LoginPage';
 import { MfaEnrollPage } from '../features/auth/MfaEnrollPage';
 import { MfaVerifyPage } from '../features/auth/MfaVerifyPage';
 import { supabase } from '../lib/supabase';
+import { CatalogsPage } from '../features/catalogs/CatalogsPage';
+import { RateTablesPage } from '../features/cd/RateTablesPage';
+import { ManualPricesPage } from '../features/prices/ManualPricesPage';
 
 function Placeholder({ title }: { title: string }) {
   return (
@@ -91,9 +94,9 @@ export function AppRoutes() {
         <Route path="cashflows" element={<Placeholder title="Thu/Chi" />} />
         <Route path="bank-accounts" element={<Placeholder title="Danh bạ QR" />} />
         <Route path="more" element={<MorePage />} />
-        <Route path="more/catalog" element={<Placeholder title="Danh mục" />} />
-        <Route path="more/rates" element={<Placeholder title="Bảng lãi" />} />
-        <Route path="more/prices" element={<Placeholder title="Giá" />} />
+        <Route path="more/catalog" element={<CatalogsPage />} />
+        <Route path="more/rates" element={<RateTablesPage />} />
+        <Route path="more/prices" element={<ManualPricesPage />} />
         <Route path="more/import-export" element={<Placeholder title="Import / Export" />} />
         <Route path="more/login-log" element={<LoginLogPage />} />
       </Route>
