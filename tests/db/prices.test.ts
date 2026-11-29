@@ -40,3 +40,40 @@ describe('prices', () => {
     await expect(asAnon(db, (tx) => tx.query('select * from prices'))).rejects.toThrow(/permission denied/);
   });
 });
+
+describe('latest_prices view', () => {
+  const U2 = '22222222-2222-2222-2222-222222222222';
+  const seed = async (db: Awaited<ReturnType<typeof createTestDb>>) => {
+    await asUser(db, aal2, (tx) => tx.query(up, ['SJC_BAR', '2026-11-20', 'luong', 150e6, null]));
+    await asUser(db, aal2, (tx) => tx.query(up, ['SJC_BAR', '2026-11-22', 'luong', 152e6, null]));
+    await asUser(db, aal2, (tx) => tx.query(up, ['SJC_BAR', '2026-11-21', 'luong', 151e6, null]));
+    await asUser(db, aal2, (tx) => tx.query(up, ['VCBF', '2026-01-05', 'unit', 20000, null]));
+  };
+
+  test('one row per key, latest on_date wins', async () => {
+    const db = await createTestDb();
+    await seed(db);
+    const r = await asUser(db, aal2, (tx) =>
+      tx.query<{ price_key: string; on_date: string; buy_price: string }>(
+        'select price_key, on_date::text, buy_price::text from latest_prices order by price_key'));
+    expect(r.rows).toEqual([
+      { price_key: 'SJC_BAR', on_date: '2026-11-22', buy_price: '152000000.0000' },
+      { price_key: 'VCBF', on_date: '2026-01-05', buy_price: '20000.0000' },
+    ]);
+  });
+
+  test('another user sees nothing (RLS through security_invoker)', async () => {
+    const db = await createTestDb();
+    await seed(db);
+    const r = await asUser(db, { sub: U2, aal: 'aal2' }, (tx) => tx.query('select * from latest_prices'));
+    expect(r.rows).toEqual([]);
+  });
+
+  test('aal1 sees nothing; anon denied', async () => {
+    const db = await createTestDb();
+    await seed(db);
+    const r = await asUser(db, aal1, (tx) => tx.query('select * from latest_prices'));
+    expect(r.rows).toEqual([]);
+    await expect(asAnon(db, (tx) => tx.query('select * from latest_prices'))).rejects.toThrow(/permission denied/);
+  });
+});

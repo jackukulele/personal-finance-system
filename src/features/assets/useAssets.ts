@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '../../lib/supabase';
 import { translateError } from '../../lib/api';
+import { fetchAll } from '../../lib/fetchAll';
 import { toNum } from '../../domain/money';
 import { todayVN } from '../../domain/dates';
 import type { RateRow } from '../../domain/cd';
@@ -22,12 +23,11 @@ function fail(e: { message: string }): never {
 
 function useQuotes() {
   return useQuery({
-    queryKey: ['prices', 'all'],
+    queryKey: ['prices', 'latest'],
     queryFn: async (): Promise<Quote[]> => {
       const { data, error } = await supabase
-        .from('prices')
-        .select('price_key, on_date, unit, buy_price')
-        .order('on_date', { ascending: false });
+        .from('latest_prices')
+        .select('price_key, on_date, unit, buy_price');
       if (error) fail(error);
       return (data ?? []).map((r: Record<string, unknown>) => ({
         priceKey: String(r.price_key),
@@ -118,11 +118,11 @@ export function useAssets(includeClosed: boolean, enabled = true) {
     queryKey: ['positions', 'list', includeClosed],
     enabled,
     queryFn: async (): Promise<RawPosition[]> => {
-      let req = supabase.from('positions').select(POSITION_SELECT);
-      if (!includeClosed) req = req.eq('status', 'open');
-      const { data, error } = await req.order('opened_on', { ascending: false });
-      if (error) fail(error);
-      return (data ?? []) as unknown as RawPosition[];
+      return fetchAll<RawPosition>((from, to) => {
+        let req = supabase.from('positions').select(POSITION_SELECT);
+        if (!includeClosed) req = req.eq('status', 'open');
+        return req.order('opened_on', { ascending: false }).order('id').range(from, to);
+      });
     },
   });
   const rows = useBuilt(q.data, c.ctx);
@@ -164,9 +164,9 @@ export function useLineageIndex() {
   return useQuery({
     queryKey: ['positions', 'lineage'],
     queryFn: async (): Promise<LineageNode[]> => {
-      const { data, error } = await supabase.from('positions').select('id, code, parent_id');
-      if (error) fail(error);
-      return (data ?? []) as LineageNode[];
+      return fetchAll<LineageNode>((from, to) =>
+        supabase.from('positions').select('id, code, parent_id').order('id').range(from, to),
+      );
     },
   });
 }
@@ -185,14 +185,16 @@ export function useTransactions(positionId: string) {
   return useQuery({
     queryKey: ['transactions', positionId],
     queryFn: async (): Promise<TxnRow[]> => {
-      const { data, error } = await supabase
-        .from('transactions')
-        .select('id, kind, occurred_on, quantity, cash, fee, note')
-        .eq('position_id', positionId)
-        .order('occurred_on', { ascending: true })
-        .order('created_at', { ascending: true });
-      if (error) fail(error);
-      return (data ?? []) as TxnRow[];
+      return fetchAll<TxnRow>((from, to) =>
+        supabase
+          .from('transactions')
+          .select('id, kind, occurred_on, quantity, cash, fee, note')
+          .eq('position_id', positionId)
+          .order('occurred_on', { ascending: true })
+          .order('created_at', { ascending: true })
+          .order('id')
+          .range(from, to),
+      );
     },
   });
 }

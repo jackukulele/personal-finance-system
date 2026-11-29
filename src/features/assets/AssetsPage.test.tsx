@@ -43,6 +43,7 @@ beforeEach(() => {
       { id: 'b1', kind: 'institution', name: 'Techcombank' },
     ],
     prices: [],
+    latest_prices: [{ price_key: 'SJC', on_date: '2026-11-28', unit: 'luong', buy_price: 37_500_000 }],
     rate_table_rows: [],
     fund_sub_accounts: [],
     positions: [
@@ -71,6 +72,19 @@ beforeEach(() => {
         remaining: 50_000_000,
         cost: 50_000_000,
         savings_details: { account_no: null, bank_id: 'b1', term_months: 6, maturity_on: '2099-01-01', annual_rate: 0.04, interest_mode: 'postpaid' },
+      },
+      {
+        ...common,
+        id: 'd',
+        code: 'V-002',
+        asset_type: 'metal',
+        status: 'open',
+        opened_on: '2026-01-06',
+        legal_owner_id: 'p2',
+        amount: 1,
+        remaining: 1,
+        cost: 1,
+        metal_details: { metal: 'gold', product: 'SJC', unit: 'chi', price_key: 'SJC', unit_price: null },
       },
       {
         ...common,
@@ -105,6 +119,12 @@ describe('AssetsPage', () => {
     expect(screen.queryByText('V-001')).toBeNull();
     expect(screen.getByRole('button', { name: '****3210' })).toBeTruthy();
     expect(screen.queryByText('9876543210')).toBeNull();
+  });
+
+  test('valuation reads latest_prices (not the raw prices table)', async () => {
+    setup();
+    const row = (await screen.findByText('V-002')).closest('li')!;
+    await waitFor(() => expect(within(row).getByTestId('row-value').textContent).toContain('3.750.000 ₫'));
   });
 
   test('search is diacritics-insensitive and matches catalog names', async () => {

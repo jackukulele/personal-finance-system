@@ -39,7 +39,13 @@ export function ActionButtons(p: { row: AssetRow; openRows: AssetRow[]; onDone: 
   const t = row.assetType;
   const lifecycle = t === 'savings' || t === 'cd' || t === 'metal' ? t : null;
   const fundAvailable = t === 'fund_lot' ? availableUnits(row, p.openRows) : 0;
-  const canRollover = t === 'savings' && row.interestMode === 'postpaid';
+  // Same preconditions as the RolloverDialog render below, so the button is never a dead tap.
+  const canRollover =
+    t === 'savings' &&
+    row.interestMode === 'postpaid' &&
+    row.maturityOn !== null &&
+    row.annualRate !== null &&
+    row.termMonths !== null;
 
   const buttons: [Dialog, string][] = [];
   if (lifecycle) {

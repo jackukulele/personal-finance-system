@@ -131,6 +131,32 @@ beforeEach(() => {
           prepaid_interest: 500_000,
         },
       },
+      {
+        ...base,
+        id: 'noterm1',
+        code: 'TK-003',
+        asset_type: 'savings',
+        status: 'open',
+        parent_id: null,
+        opened_on: '2026-01-01',
+        closed_on: null,
+        close_reason: null,
+        legal_owner_id: 'c1',
+        amount: 10_000_000,
+        remaining: 10_000_000,
+        cost: 10_000_000,
+        savings_details: {
+          position_id: 'noterm1',
+          account_no: null,
+          bank_id: 'c2',
+          term_months: null,
+          maturity_on: '2099-01-01',
+          annual_rate: 0.05,
+          interest_mode: 'postpaid',
+          has_paper_book: false,
+          prepaid_interest: null,
+        },
+      },
     ],
     transactions: [
       { id: 't1', position_id: 'closed1', kind: 'split_out', occurred_on: '2026-03-01', quantity: 100_000_000, cash: 0, fee: 0, note: null },
@@ -173,6 +199,12 @@ describe('AssetDetailPage', () => {
     expect(screen.queryByRole('button', { name: 'Chuyển két' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Tách' }));
     expect(await screen.findByRole('dialog')).toBeTruthy();
+  });
+
+  test('postpaid savings missing term_months: no dead Tái tục button', async () => {
+    renderAt('noterm1');
+    await screen.findByRole('button', { name: 'Bán/Rút' });
+    expect(buttonNames()).not.toContain('Tái tục');
   });
 
   test('open prepaid savings has no Tái tục', async () => {

@@ -5,11 +5,19 @@ export function makeFakeSupabase(tables: Tables) {
   return {
     from(name: string) {
       const filters: ((r: Record<string, unknown>) => boolean)[] = [];
-      const rows = () => (tables[name] ?? []).filter((r) => filters.every((f) => f(r)));
+      let win: [number, number] | null = null;
+      const rows = () => {
+        const r = (tables[name] ?? []).filter((x) => filters.every((f) => f(x)));
+        return win ? r.slice(win[0], win[1] + 1) : r;
+      };
       const q = {
         select: () => q,
         order: () => q,
         limit: () => q,
+        range(from: number, to: number) {
+          win = [from, to];
+          return q;
+        },
         eq(col: string, val: unknown) {
           filters.push((r) => r[col] === val);
           return q;
