@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '../../lib/supabase';
 import { api, translateError } from '../../lib/api';
-import { parseVnd } from '../../domain/money';
+import { parseQuantity, parseVnd } from '../../domain/money';
 import { todayVN } from '../../domain/dates';
 
 type Unit = 'luong' | 'chi' | 'gram' | 'kg' | 'unit';
@@ -23,7 +23,19 @@ const UNIT_LABELS: Record<Unit, string> = {
   unit: 'CCQ',
 };
 
-const money = (v: number | string) => Math.round(Number(v)).toLocaleString('vi-VN');
+/** Tiền kim loại: số nguyên VND; giá CCQ (unit): tối đa 4 chữ số thập phân. */
+const money = (v: number | string, unit: Unit) =>
+  unit === 'unit'
+    ? Number(v).toLocaleString('vi-VN', { maximumFractionDigits: 4 })
+    : Math.round(Number(v)).toLocaleString('vi-VN');
+
+function parsePrice(s: string, unit: Unit): number {
+  if (unit !== 'unit') return parseVnd(s);
+  const t = s.trim();
+  const dec = /,(\d+)$/.exec(t);
+  if (dec && dec[1].length > 4) throw new Error('Giá tối đa 4 chữ số thập phân');
+  return parseQuantity(t);
+}
 
 export function ManualPricesPage() {
   const qc = useQueryClient();
@@ -61,8 +73,8 @@ export function ManualPricesPage() {
     try {
       const key = priceKey.trim();
       if (!key) throw new Error('Cần nhập mã giá');
-      const buyPrice = parseVnd(buy);
-      const sellPrice = sell.trim() === '' ? null : parseVnd(sell);
+      const buyPrice = parsePrice(buy, unit);
+      const sellPrice = sell.trim() === '' ? null : parsePrice(sell, unit);
       if (buyPrice <= 0) throw new Error('Giá mua phải lớn hơn 0');
       if (sellPrice !== null && sellPrice <= 0) throw new Error('Giá bán phải lớn hơn 0');
       save.mutate({ priceKey: key, onDate, unit, buyPrice, sellPrice });
@@ -151,8 +163,8 @@ export function ManualPricesPage() {
               <li key={p.id} className="flex justify-between gap-2 p-2">
                 <span>{p.on_date}</span>
                 <span>
-                  mua {money(p.buy_price)}
-                  {p.sell_price !== null && ` / bán ${money(p.sell_price)}`} ₫/{UNIT_LABELS[p.unit]}
+                  mua {money(p.buy_price, p.unit)}
+                  {p.sell_price !== null && ` / bán ${money(p.sell_price, p.unit)}`} ₫/{UNIT_LABELS[p.unit]}
                 </span>
               </li>
             ))}

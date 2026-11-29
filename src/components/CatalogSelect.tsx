@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import {
   CATALOG_LABELS,
   useCatalog,
@@ -30,6 +30,7 @@ export function CatalogSelect({ kind, value, onChange, allowCreate = false, labe
   const [text, setText] = useState('');
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
+  const creating = useRef(false);
   const name = label ?? CATALOG_LABELS[kind];
 
   const selected = items.find((i) => i.id === value) ?? null;
@@ -47,11 +48,15 @@ export function CatalogSelect({ kind, value, onChange, allowCreate = false, labe
   }
 
   async function createNew() {
+    if (creating.current || create.isPending) return;
+    creating.current = true;
     try {
       const item = await create.mutateAsync(typed);
       pick(item.id);
     } catch {
       /* lỗi hiển thị qua create.error */
+    } finally {
+      creating.current = false;
     }
   }
 

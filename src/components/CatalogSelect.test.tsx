@@ -66,4 +66,21 @@ describe('CatalogSelect', () => {
     await screen.findByText('Không có kết quả');
     expect(screen.queryByRole('button', { name: /Tạo mới/ })).toBeNull();
   });
+
+  test('two fast Enter presses insert once', async () => {
+    let release: (v: unknown) => void = () => {};
+    insert.mockReturnValue(new Promise((r) => (release = r)));
+    const onChange = setup();
+    const input = screen.getByLabelText('Chủ sở hữu');
+    fireEvent.focus(input);
+    fireEvent.change(input, { target: { value: 'Lê Văn Cường' } });
+    await screen.findByRole('button', { name: /Tạo mới/ });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    await waitFor(() => expect(insert).toHaveBeenCalled());
+    await new Promise((r) => setTimeout(r, 50));
+    expect(insert).toHaveBeenCalledTimes(1);
+    release({ data: { id: 'n', name: 'Lê Văn Cường' }, error: null });
+    await waitFor(() => expect(onChange).toHaveBeenCalledWith('n'));
+  });
 });
