@@ -77,4 +77,31 @@ describe('positionValueOn', () => {
     expect(positionValueOn(cd([]), '2026-07-01', [])).toEqual({
       value: 100_000_000, priceDate: null, stale: true });
   });
+
+  test('metal stale boundary: 3 days fresh, 4 days stale', () => {
+    expect(positionValueOn(metal('SJC_BAR'), '2026-11-23', quotes).stale).toBe(false);
+    expect(positionValueOn(metal('SJC_BAR'), '2026-11-24', quotes).stale).toBe(true);
+  });
+
+  test('metal with a non-metal quote unit falls back to cost, stale, keeps priceDate', () => {
+    const q: Quote[] = [{ priceKey: 'SJC_BAR', onDate: '2026-11-20', unit: 'unit', buyPrice: 5 }];
+    expect(positionValueOn(metal('SJC_BAR'), '2026-11-21', q)).toEqual({
+      value: 28e6, priceDate: '2026-11-20', stale: true });
+  });
+
+  test('exact floors', () => {
+    const fq: Quote[] = [{ priceKey: 'F', onDate: '2026-11-20', unit: 'unit', buyPrice: 15234.56 }];
+    // 1234.567891 x 15234.56 = 18808... exact: 1234567891 * 1523456 / 1e8
+    const exact = Number((1234567891n * 1523456n) / 100_000_000n);
+    expect(positionValueOn(
+      { assetType: 'fund_lot', status: 'open', remaining: 1234.567891, fundCode: 'F', cost: 1 },
+      '2026-11-21', fq).value).toBe(exact);
+    const mq = (unit: string, buyPrice: number): Quote[] =>
+      [{ priceKey: 'M', onDate: '2026-11-20', unit, buyPrice }];
+    const m = (remaining: number, unit: 'chi' | 'luong' | 'gram' | 'kg') =>
+      ({ assetType: 'metal', status: 'open', remaining, unit, priceKey: 'M', cost: 1 }) as const;
+    expect(positionValueOn(m(3, 'chi'), '2026-11-21', mq('luong', 150_000_000)).value).toBe(45_000_000);
+    expect(positionValueOn(m(1, 'gram'), '2026-11-21', mq('luong', 150_000_000)).value).toBe(4_000_000);
+    expect(positionValueOn(m(0.1, 'luong'), '2026-11-21', mq('luong', 150_000_000)).value).toBe(15_000_000);
+  });
 });
