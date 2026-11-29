@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 
 const getAal = vi.fn();
@@ -51,7 +51,6 @@ describe('RequireAal2', () => {
     getAal.mockReset();
     listFactors.mockReset();
     insert.mockClear();
-    sessionStorage.clear();
   });
   afterEach(cleanup);
 
@@ -75,15 +74,13 @@ describe('RequireAal2', () => {
     expect(await screen.findByText('ENROLL')).toBeTruthy();
   });
 
-  test('renders children for aal2 and logs the login once', async () => {
+  test('renders children for aal2 without writing a login event (also on remount)', async () => {
     getAal.mockResolvedValue(aal('aal2'));
     const { unmount } = renderAt();
     expect(await screen.findByText('SECRET')).toBeTruthy();
-    await waitFor(() => expect(insert).toHaveBeenCalledTimes(1));
-    expect(insert.mock.calls[0][0]).toEqual({ user_agent: navigator.userAgent });
     unmount();
     renderAt();
     expect(await screen.findByText('SECRET')).toBeTruthy();
-    expect(insert).toHaveBeenCalledTimes(1);
+    expect(insert).not.toHaveBeenCalled();
   });
 });

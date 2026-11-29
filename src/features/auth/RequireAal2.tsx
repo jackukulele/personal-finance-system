@@ -1,7 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Navigate } from 'react-router-dom';
 import { supabase } from '../../lib/supabase';
-import { logLoginOnce } from './loginEvent';
 
 type Decision = 'loading' | '/login' | '/mfa' | '/mfa/enroll' | 'ok';
 
@@ -22,9 +21,7 @@ export function RequireAal2({ children }: { children: ReactNode }) {
     decide()
       .catch((): Decision => '/login')
       .then((r) => {
-        if (!alive) return;
-        if (r === 'ok') void logLoginOnce();
-        setD(r);
+        if (alive) setD(r);
       });
     return () => {
       alive = false;

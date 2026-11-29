@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '../../lib/supabase';
+import { recordLogin } from './loginEvent';
 
 export function MfaVerifyPage() {
   const navigate = useNavigate();
@@ -23,11 +24,13 @@ export function MfaVerifyPage() {
       factorId: factor.id,
       code: code.trim(),
     });
-    setBusy(false);
     if (error) {
+      setBusy(false);
       setError('Mã không đúng, vui lòng thử lại');
       return;
     }
+    await recordLogin();
+    setBusy(false);
     navigate('/', { replace: true });
   }
 

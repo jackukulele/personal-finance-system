@@ -1,24 +1,10 @@
 import { supabase } from '../../lib/supabase';
 
-const KEY = 'login-event-logged';
-
-function store(): Storage | null {
+/** Ghi một dòng login_events tại đúng thời điểm đăng nhập thật (ngay sau khi xác thực 2FA thành công). */
+export async function recordLogin(): Promise<void> {
   try {
-    return sessionStorage;
+    await supabase.from('login_events').insert({ user_agent: navigator.userAgent });
   } catch {
-    return null;
+    // Nhật ký lỗi không được chặn việc đăng nhập.
   }
-}
-
-/** Ghi một dòng login_events cho mỗi phiên đăng nhập (cờ trong sessionStorage chống ghi trùng khi render lại). */
-export async function logLoginOnce(): Promise<void> {
-  const s = store();
-  if (s?.getItem(KEY)) return;
-  s?.setItem(KEY, '1');
-  const { error } = await supabase.from('login_events').insert({ user_agent: navigator.userAgent });
-  if (error) s?.removeItem(KEY);
-}
-
-export function clearLoginLogged(): void {
-  store()?.removeItem(KEY);
 }

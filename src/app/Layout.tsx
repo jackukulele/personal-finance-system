@@ -1,4 +1,5 @@
-import { useEffect } from 'react';
+import { useCallback, useEffect } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { useIdleLogout } from '../features/auth/useIdleLogout';
@@ -13,14 +14,21 @@ export const NAV_ITEMS = [
 
 export function Layout() {
   const navigate = useNavigate();
-  useIdleLogout();
+  const queryClient = useQueryClient();
+
+  // Dù signOut thành công hay phải rơi về đăng xuất cục bộ, giao diện đều rời trang được bảo vệ.
+  const leave = useCallback(() => {
+    queryClient.clear();
+    navigate('/login', { replace: true });
+  }, [navigate, queryClient]);
+  useIdleLogout(undefined, leave);
 
   useEffect(() => {
     const { data } = supabase.auth.onAuthStateChange((event) => {
-      if (event === 'SIGNED_OUT') navigate('/login', { replace: true });
+      if (event === 'SIGNED_OUT') leave();
     });
     return () => data.subscription.unsubscribe();
-  }, [navigate]);
+  }, [leave]);
 
   const link = ({ isActive }: { isActive: boolean }) =>
     `flex flex-1 items-center justify-center px-2 py-3 text-xs md:flex-none md:justify-start md:rounded md:px-3 md:py-2 md:text-sm ${

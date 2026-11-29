@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Navigate, useNavigate } from 'react-router-dom';
 import { supabase } from '../../lib/supabase';
+import { recordLogin } from './loginEvent';
 
 export function MfaEnrollPage() {
   const navigate = useNavigate();
+  const [redirect, setRedirect] = useState<string | null>(null);
   const [factorId, setFactorId] = useState<string | null>(null);
   const [qr, setQr] = useState<string | null>(null);
   const [secret, setSecret] = useState<string | null>(null);
@@ -16,9 +18,20 @@ export function MfaEnrollPage() {
     if (started.current) return; // StrictMode chạy effect hai lần; chỉ đăng ký một factor
     started.current = true;
     void (async () => {
-      // Dọn factor TOTP chưa xác minh còn sót để enroll không bị trùng tên.
+      const { data: aal, error: aalErr } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+      if (aalErr || !aal || !aal.currentLevel) {
+        setRedirect('/login');
+        return;
+      }
       const { data: list } = await supabase.auth.mfa.listFactors();
-      for (const f of list?.all ?? []) {
+      const all = list?.all ?? [];
+      // Đã có factor đã xác minh: không cho thêm TOTP thứ hai.
+      if (all.some((f) => f.factor_type === 'totp' && f.status === 'verified')) {
+        setRedirect(aal.currentLevel === 'aal2' ? '/' : '/mfa');
+        return;
+      }
+      // Dọn factor TOTP chưa xác minh còn sót để enroll không bị trùng tên.
+      for (const f of all) {
         if (f.factor_type === 'totp' && f.status === 'unverified') {
           await supabase.auth.mfa.unenroll({ factorId: f.id });
         }
@@ -40,13 +53,17 @@ export function MfaEnrollPage() {
     setBusy(true);
     setError(null);
     const { error } = await supabase.auth.mfa.challengeAndVerify({ factorId, code: code.trim() });
-    setBusy(false);
     if (error) {
+      setBusy(false);
       setError('Mã không đúng, vui lòng thử lại');
       return;
     }
+    await recordLogin();
+    setBusy(false);
     navigate('/', { replace: true });
   }
+
+  if (redirect) return <Navigate to={redirect} replace />;
 
   return (
     <main className="mx-auto flex min-h-screen max-w-sm flex-col justify-center gap-4 p-4">

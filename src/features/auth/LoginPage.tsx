@@ -1,7 +1,6 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '../../lib/supabase';
-import { clearLoginLogged } from './loginEvent';
 
 export function LoginPage() {
   const navigate = useNavigate();
@@ -9,10 +8,6 @@ export function LoginPage() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-
-  useEffect(() => {
-    clearLoginLogged();
-  }, []);
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
