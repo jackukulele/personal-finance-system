@@ -6,9 +6,11 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 const getAal = vi.fn();
 const listFactors = vi.fn();
 const insert = vi.fn().mockResolvedValue({ error: null });
+const signOut = vi.fn().mockResolvedValue({ error: null });
 vi.mock('../../lib/supabase', () => ({
   supabase: {
     auth: {
+      signOut: (...a: unknown[]) => signOut(...a),
       mfa: { getAuthenticatorAssuranceLevel: () => getAal(), listFactors: () => listFactors() },
     },
     from: () => ({ insert: (row: unknown) => insert(row) }),
@@ -16,6 +18,9 @@ vi.mock('../../lib/supabase', () => ({
 }));
 
 import { RequireAal2 } from './RequireAal2';
+import { ACTIVITY_KEY } from './activity';
+
+const MIN = 60 * 1000;
 
 function renderAt() {
   return render(
@@ -51,6 +56,9 @@ describe('RequireAal2', () => {
     getAal.mockReset();
     listFactors.mockReset();
     insert.mockClear();
+    signOut.mockClear();
+    localStorage.clear();
+    localStorage.setItem(ACTIVITY_KEY, String(Date.now()));
   });
   afterEach(cleanup);
 
@@ -82,5 +90,30 @@ describe('RequireAal2', () => {
     renderAt();
     expect(await screen.findByText('SECRET')).toBeTruthy();
     expect(insert).not.toHaveBeenCalled();
+  });
+
+  test('aal2 session but last activity older than 30 min: local signOut and /login (app reopened later)', async () => {
+    getAal.mockResolvedValue(aal('aal2'));
+    localStorage.setItem(ACTIVITY_KEY, String(Date.now() - 31 * MIN));
+    renderAt();
+    expect(await screen.findByText('LOGIN')).toBeTruthy();
+    expect(screen.queryByText('SECRET')).toBeNull();
+    expect(signOut).toHaveBeenCalledWith({ scope: 'local' });
+  });
+
+  test('session with no recorded activity is treated as expired', async () => {
+    getAal.mockResolvedValue(aal('aal2'));
+    localStorage.removeItem(ACTIVITY_KEY);
+    renderAt();
+    expect(await screen.findByText('LOGIN')).toBeTruthy();
+    expect(signOut).toHaveBeenCalledWith({ scope: 'local' });
+  });
+
+  test('recent activity (within 30 min) renders children without signOut', async () => {
+    getAal.mockResolvedValue(aal('aal2'));
+    localStorage.setItem(ACTIVITY_KEY, String(Date.now() - 29 * MIN));
+    renderAt();
+    expect(await screen.findByText('SECRET')).toBeTruthy();
+    expect(signOut).not.toHaveBeenCalled();
   });
 });

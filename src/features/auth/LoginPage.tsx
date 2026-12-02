@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '../../lib/supabase';
+import { recordActivity } from './activity';
 
 export function LoginPage() {
   const navigate = useNavigate();
@@ -19,6 +20,7 @@ export function LoginPage() {
       setError('Email hoặc mật khẩu không đúng');
       return;
     }
+    recordActivity(); // đăng nhập mới là một thao tác: RequireAal2 không coi phiên là hết hạn
     navigate('/', { replace: true });
   }
 

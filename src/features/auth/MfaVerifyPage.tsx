@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '../../lib/supabase';
+import { recordActivity } from './activity';
 import { recordLogin } from './loginEvent';
 
 export function MfaVerifyPage() {
@@ -29,6 +30,7 @@ export function MfaVerifyPage() {
       setError('Mã không đúng, vui lòng thử lại');
       return;
     }
+    recordActivity(); // đăng nhập mới là một thao tác: RequireAal2 không coi phiên là hết hạn
     await recordLogin();
     setBusy(false);
     navigate('/', { replace: true });

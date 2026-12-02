@@ -26,6 +26,7 @@ vi.mock('../../lib/supabase', () => ({
 
 import { MfaVerifyPage } from './MfaVerifyPage';
 import { MfaEnrollPage } from './MfaEnrollPage';
+import { ACTIVITY_KEY } from './activity';
 
 const verified = { id: 'f1', factor_type: 'totp', status: 'verified' };
 const factors = (...all: object[]) => ({ data: { all }, error: null });
@@ -53,6 +54,7 @@ beforeEach(() => {
   unenroll.mockResolvedValue({ error: null });
   insert.mockResolvedValue({ error: null });
   challengeAndVerify.mockResolvedValue({ error: null });
+  localStorage.clear();
 });
 afterEach(cleanup);
 
@@ -66,6 +68,7 @@ describe('MfaVerifyPage', () => {
     expect(challengeAndVerify).toHaveBeenCalledWith({ factorId: 'f1', code: '123456' });
     expect(insert).toHaveBeenCalledTimes(1);
     expect(insert).toHaveBeenCalledWith('login_events', { user_agent: navigator.userAgent });
+    expect(Number(localStorage.getItem(ACTIVITY_KEY))).toBeGreaterThan(Date.now() - 5000);
   });
 
   test('wrong code does not insert', async () => {
@@ -75,6 +78,7 @@ describe('MfaVerifyPage', () => {
     submitCode('000000');
     expect(await screen.findByRole('alert')).toBeTruthy();
     expect(insert).not.toHaveBeenCalled();
+    expect(localStorage.getItem(ACTIVITY_KEY)).toBeNull();
   });
 });
 

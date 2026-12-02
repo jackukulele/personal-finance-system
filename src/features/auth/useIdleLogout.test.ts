@@ -8,6 +8,7 @@ vi.mock('../../lib/supabase', () => ({
 }));
 
 import { useIdleLogout } from './useIdleLogout';
+import { ACTIVITY_KEY } from './activity';
 
 const MIN = 60 * 1000;
 
@@ -22,6 +23,7 @@ describe('useIdleLogout', () => {
     signOut.mockReset();
     signOut.mockResolvedValue({ error: null });
     setVisibility('visible');
+    localStorage.clear();
   });
   afterEach(() => {
     cleanup();
@@ -93,21 +95,64 @@ describe('useIdleLogout', () => {
     expect(signOut).toHaveBeenCalledTimes(1);
   });
 
-  test('signOut error falls back to local signout and still calls onLoggedOut', async () => {
+  test('idle signOut is local-only and still calls onLoggedOut when it errors', async () => {
     signOut.mockResolvedValueOnce({ error: { message: 'offline' } });
     const onLoggedOut = vi.fn();
     renderHook(() => useIdleLogout(1000, onLoggedOut));
     await vi.advanceTimersByTimeAsync(1000);
-    expect(signOut).toHaveBeenNthCalledWith(2, { scope: 'local' });
+    expect(signOut).toHaveBeenCalledTimes(1);
+    expect(signOut).toHaveBeenCalledWith({ scope: 'local' });
     expect(onLoggedOut).toHaveBeenCalledTimes(1);
   });
 
-  test('signOut rejection also falls back and calls onLoggedOut', async () => {
+  test('signOut rejection still calls onLoggedOut', async () => {
     signOut.mockRejectedValueOnce(new Error('network'));
     const onLoggedOut = vi.fn();
     renderHook(() => useIdleLogout(1000, onLoggedOut));
     await vi.advanceTimersByTimeAsync(1000);
-    expect(signOut).toHaveBeenNthCalledWith(2, { scope: 'local' });
+    expect(signOut).toHaveBeenCalledWith({ scope: 'local' });
     expect(onLoggedOut).toHaveBeenCalledTimes(1);
+  });
+
+  test('persists last activity to localStorage, throttled', () => {
+    renderHook(() => useIdleLogout());
+    expect(localStorage.getItem(ACTIVITY_KEY)).toBeNull(); // mounting is not activity
+    const t0 = Date.now();
+    document.dispatchEvent(new Event('pointerdown'));
+    expect(localStorage.getItem(ACTIVITY_KEY)).toBe(String(t0));
+    vi.advanceTimersByTime(5000);
+    document.dispatchEvent(new Event('keydown'));
+    expect(localStorage.getItem(ACTIVITY_KEY)).toBe(String(t0));
+    vi.advanceTimersByTime(10_000);
+    document.dispatchEvent(new Event('keydown'));
+    expect(localStorage.getItem(ACTIVITY_KEY)).toBe(String(t0 + 15_000));
+  });
+
+  test('mount resumes from the stored timestamp instead of restarting the clock', () => {
+    localStorage.setItem(ACTIVITY_KEY, String(Date.now() - 25 * MIN));
+    renderHook(() => useIdleLogout());
+    vi.advanceTimersByTime(5 * MIN - 1);
+    expect(signOut).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(signOut).toHaveBeenCalledWith({ scope: 'local' });
+  });
+
+  test('activity recorded by another tab keeps this tab signed in', () => {
+    renderHook(() => useIdleLogout());
+    vi.advanceTimersByTime(20 * MIN);
+    localStorage.setItem(ACTIVITY_KEY, String(Date.now())); // other tab
+    vi.advanceTimersByTime(10 * MIN);
+    expect(signOut).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(20 * MIN);
+    expect(signOut).toHaveBeenCalledTimes(1);
+  });
+
+  test('storage that throws does not break the hook', () => {
+    const spy = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('blocked');
+    });
+    renderHook(() => useIdleLogout());
+    expect(() => document.dispatchEvent(new Event('pointerdown'))).not.toThrow();
+    spy.mockRestore();
   });
 });
