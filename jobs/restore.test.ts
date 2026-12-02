@@ -1,0 +1,87 @@
+import { gzipSync } from 'node:zlib';
+import { describe, expect, it } from 'vitest';
+import { TABLES } from './lib/supabaseAdmin';
+import { chunk, orderSelfRef, parseBackup, remapOwner, restore, RESTORE_ORDER, type RestoreDb } from './restore';
+
+function fakeDb(positions = 0) {
+  const calls: { table: string; n: number; conflict: string[] | null }[] = [];
+  const db: RestoreDb = {
+    countPositions: async () => positions,
+    insertBatch: async (table, rows, conflict) => void calls.push({ table, n: rows.length, conflict }),
+  };
+  return { db, calls };
+}
+
+describe('restore order', () => {
+  it('covers every table once, parents before children', () => {
+    expect(RESTORE_ORDER).toEqual(TABLES.map((t) => t.name));
+    const idx = (t: string) => RESTORE_ORDER.indexOf(t);
+    const fks: [string, string][] = [
+      ['positions', 'catalog_items'], ['transactions', 'positions'], ['savings_details', 'positions'],
+      ['subbook_contributions', 'positions'], ['rate_table_rows', 'rate_tables'], ['cd_details', 'rate_tables'],
+      ['cd_details', 'positions'], ['metal_details', 'positions'], ['fund_details', 'fund_sub_accounts'],
+      ['fund_details', 'positions'], ['lot_consumptions', 'transactions'], ['lot_consumptions', 'positions'],
+      ['planned_cashflows', 'catalog_items'], ['fund_sub_accounts', 'catalog_items'],
+    ];
+    for (const [child, parent] of fks) expect(idx(parent), `${parent} < ${child}`).toBeLessThan(idx(child));
+  });
+});
+
+describe('chunk', () => {
+  it('splits into batches', () => {
+    expect(chunk([1, 2, 3, 4, 5], 2)).toEqual([[1, 2], [3, 4], [5]]);
+    expect(chunk([], 2)).toEqual([]);
+    expect(() => chunk([1], 0)).toThrow();
+  });
+});
+
+describe('orderSelfRef', () => {
+  it('puts parents first regardless of input order', () => {
+    const rows = [{ id: 'c', p: 'b' }, { id: 'b', p: 'a' }, { id: 'a', p: null }, { id: 'x', p: 'missing' }];
+    const ids = orderSelfRef(rows, 'p').map((r) => r.id);
+    expect(ids.indexOf('a')).toBeLessThan(ids.indexOf('b'));
+    expect(ids.indexOf('b')).toBeLessThan(ids.indexOf('c'));
+    expect(ids).toHaveLength(4);
+  });
+  it('rejects cycles', () => {
+    expect(() => orderSelfRef([{ id: 'a', p: 'b' }, { id: 'b', p: 'a' }], 'p')).toThrow();
+  });
+});
+
+describe('remapOwner / parseBackup', () => {
+  it('rewrites owner_id only where present', () => {
+    expect(remapOwner([{ id: 1, owner_id: 'old' }, { position_id: 2 }], 'new')).toEqual([
+      { id: 1, owner_id: 'new' }, { position_id: 2 },
+    ]);
+  });
+  it('parses a gz backup, reports unknown tables, rejects garbage', () => {
+    const bytes = gzipSync(JSON.stringify({ generated_at: 'x', tables: { positions: [{ id: 1 }], mystery: [] } }));
+    const r = parseBackup(bytes);
+    expect(r.snapshot).toEqual({ positions: [{ id: 1 }] });
+    expect(r.unknown).toEqual(['mystery']);
+    expect(() => parseBackup(Buffer.from('not gzip'))).toThrow();
+    expect(() => parseBackup(gzipSync('{}'))).toThrow();
+  });
+});
+
+describe('restore', () => {
+  const snapshot = {
+    transactions: [{ id: 't1', owner_id: 'old', related_txn_id: 't0' }, { id: 't0', owner_id: 'old', related_txn_id: null }],
+    catalog_items: [{ id: 'c', owner_id: 'old' }, { id: 'd', owner_id: 'old' }, { id: 'e', owner_id: 'old' }],
+  };
+  it('refuses a DB that already has positions unless forced', async () => {
+    const { db, calls } = fakeDb(3);
+    await expect(restore({ db, snapshot, ownerId: 'new', log: () => {} })).rejects.toThrow(/--force/);
+    expect(calls).toHaveLength(0);
+    await expect(restore({ db, snapshot, ownerId: 'new', force: true, log: () => {} })).resolves.toEqual({ tables: 2, rows: 5 });
+    expect(calls.every((c) => c.conflict !== null)).toBe(true);
+  });
+  it('batches in FK order, plain insert on a fresh DB, logs counts only', async () => {
+    const { db, calls } = fakeDb(0);
+    const logs: string[] = [];
+    await restore({ db, snapshot, ownerId: 'new', batchSize: 2, log: (m) => logs.push(m) });
+    expect(calls.map((c) => [c.table, c.n])).toEqual([['catalog_items', 2], ['catalog_items', 1], ['transactions', 2]]);
+    expect(calls.every((c) => c.conflict === null)).toBe(true);
+    expect(logs.join('\n')).not.toMatch(/old|new|t0/);
+  });
+});

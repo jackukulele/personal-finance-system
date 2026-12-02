@@ -9,7 +9,8 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "job:daily": "tsx jobs/daily.ts",
-    "job:google-auth": "tsx jobs/google-auth-setup.ts"
+    "job:google-auth": "tsx jobs/google-auth-setup.ts",
+    "job:restore": "tsx jobs/restore.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.119.2",
