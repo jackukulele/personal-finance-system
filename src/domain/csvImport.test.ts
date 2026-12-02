@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { orderOps, parseImport, TEMPLATE_COLUMNS, type CatalogIndex, type ImportOp } from './csvImport';
+import { readCsv } from './import/reader';
 
 const named = (...n: string[]) => n.map((name, i) => ({ id: `id-${name}-${i}`, name }));
 const CAT: CatalogIndex = {
@@ -235,5 +236,42 @@ describe('strict structure (fix round 1)', () => {
     expect((exact.ops[0].payload as { base: { legal_owner_id: string } }).base.legal_owner_id).toBe(cat.person[1].id);
     const uniq = parseImport('savings', `${head}\n${row('HUNG')}`, { ...EMPTY, person: named('Hùng') });
     expect(uniq.errors).toEqual([]);
+  });
+});
+
+describe('final review: rate bounds and encoding', () => {
+  const rate = (pct: string) => parseImport('savings', sav(`a,15/03/2016,12,15/03/2017,"${pct}",1000000,postpaid`), CAT);
+
+  test('annual_rate_pct above 30 is rejected', () => {
+    const r = rate('65');
+    expect(r.ops).toEqual([]);
+    expect(r.errors[0].message).toMatch(/annual_rate_pct.*30/);
+    expect(rate('30').errors).toEqual([]);
+  });
+
+  test('fraction-style input (0,065) is rejected with a hint to enter percent', () => {
+    const r = rate('0,065');
+    expect(r.ops).toEqual([]);
+    expect(r.errors[0].message).toMatch(/annual_rate_pct.*phần trăm/);
+    expect(rate('0,5').errors).toEqual([]);
+    expect(rate('6,5').errors).toEqual([]);
+  });
+
+  test('negative rate is still rejected', () => {
+    expect(rate('-1').errors).toHaveLength(1);
+  });
+
+  test('text with U+FFFD (ANSI file decoded as UTF-8) is rejected as a whole', () => {
+    const csv = sav('a,15/03/2016,12,15/03/2017,5,1000000,postpaid');
+    const bad = SAV_HEAD + ',purpose\na,15/03/2016,12,15/03/2017,5,1000000,postpaid,Mua nh\uFFFD';
+    expect(readCsv(csv).fileError).toBeUndefined();
+    const read = readCsv(bad);
+    expect(read.fileError?.line).toBe(2);
+    expect(read.fileError?.message).toContain('CSV UTF-8');
+    expect(read.rows).toEqual([]);
+    const r = parseImport('savings', bad, CAT);
+    expect(r.ops).toEqual([]);
+    expect(r.errors).toHaveLength(1);
+    expect(r.errors[0].message).toContain('CSV UTF-8');
   });
 });

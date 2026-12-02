@@ -184,7 +184,8 @@ function parsePriceRows(rows: RawRow[], cx: Ctx, out: ImportOp[]) {
 /** Phân tích CSV thành các thao tác (thuần, không I/O). Thứ tự thực thi: dùng `orderOps`. */
 export function parseImport(type: ImportType, csv: string, catalogs: CatalogIndex): ParseResult {
   const cx: Ctx = { catalogs, errors: [], unknown: new Map() };
-  const { header, headerLine, rows, rowErrors } = readCsv(csv);
+  const { header, headerLine, rows, rowErrors, fileError } = readCsv(csv);
+  if (fileError) return { ops: [], errors: [fileError], unknownNames: [] };
   const headerErrors: ImportError[] = [];
   const missing = REQUIRED_COLUMNS[type].filter((c) => !header.includes(c));
   if (missing.length > 0) headerErrors.push({ line: headerLine, message: `Thiếu cột bắt buộc: ${missing.join(', ')}` });

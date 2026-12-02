@@ -47,13 +47,24 @@ export type CsvRows = {
   headerLine: number;
   rows: { line: number; cells: Record<string, string> }[];
   rowErrors: ImportError[];
+  /** Lỗi cả tệp (vd. sai mã hoá): khi có thì không đọc dòng nào. */
+  fileError?: ImportError;
 };
+
+const ENCODING_MESSAGE =
+  'Tệp không phải UTF-8 (có ký tự lỗi mã hoá). Trong Excel chọn Lưu thành → "CSV UTF-8 (Comma delimited)" rồi nhập lại.';
 
 /**
  * Đọc CSV: bỏ BOM, hàng trống bị bỏ qua nhưng giữ số dòng thật (tiêu đề = dòng có chữ đầu tiên).
  * Dòng có số ô khác tiêu đề, hoặc lỗi dấu nháy của Papa, thành rowErrors (dòng đó không được nhập).
  */
 export function readCsv(csv: string): CsvRows {
+  // Tệp ANSI (Windows-1258/1252) đọc theo UTF-8 sinh ký tự thay thế U+FFFD: từ chối cả tệp thay vì nhập tên sai.
+  const replacement = csv.indexOf('\uFFFD');
+  if (replacement >= 0) {
+    const line = csv.slice(0, replacement).split(/\r\n|\r|\n/).length;
+    return { header: [], headerLine: 1, rows: [], rowErrors: [], fileError: { line, message: ENCODING_MESSAGE } };
+  }
   const res = Papa.parse<string[]>(csv.replace(/^﻿/, ''), { skipEmptyLines: false, delimiter: ',' });
   const all = res.data.map((cells, i) => ({ line: i + 1, cells }));
   const blank = (cells: string[]) => cells.every((c) => c.trim() === '');
@@ -157,12 +168,18 @@ export class Row {
       this.fail(`Cột ${col}: tối đa 3 chữ số thập phân`);
       return null;
     }
-    const v = parsePercent(this.str(col));
-    if (v < 0 || v >= 100) {
-      this.fail(`Cột ${col}: lãi suất không hợp lệ`);
+    // Giới hạn trên số phần trăm gốc (6,5 nghĩa là 6,5%/năm), không phải trên phân số đã quy đổi.
+    if (raw < 0 || raw > 30) {
+      this.fail(`Cột ${col}: lãi suất ${this.str(col)}%/năm không hợp lệ (phải từ 0 đến 30)`);
       return null;
     }
-    return v;
+    if (raw > 0 && raw < 0.5) {
+      this.fail(
+        `Cột ${col}: lãi suất ${this.str(col)}%/năm quá nhỏ — nhập theo phần trăm (vd. 6,5 cho 6,5%/năm), không nhập dạng 0,065`,
+      );
+      return null;
+    }
+    return parsePercent(this.str(col));
   }
   int(col: string): number | null {
     const v = this.num(col, true, parseQuantity);
