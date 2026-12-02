@@ -6,7 +6,7 @@ import { FundBuyForm } from './forms/FundBuyForm';
 
 const TYPES = [
   { key: 'savings', label: 'Tiết kiệm' },
-  { key: 'cd', label: 'CCCD' },
+  { key: 'cd', label: 'CCTG' },
   { key: 'metal', label: 'Vàng / Bạc' },
   { key: 'fund', label: 'Quỹ' },
 ] as const;

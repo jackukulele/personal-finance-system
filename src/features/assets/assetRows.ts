@@ -245,7 +245,7 @@ export function searchRecord(r: AssetRow): Record<string, unknown> {
 
 export const ASSET_TYPE_LABEL: Record<AssetType, string> = {
   savings: 'Tiết kiệm',
-  cd: 'CCCD',
+  cd: 'CCTG',
   metal: 'Vàng / Bạc',
   fund_lot: 'Quỹ',
 };

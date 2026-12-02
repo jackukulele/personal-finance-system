@@ -90,12 +90,22 @@ export async function runDaily(deps: DailyDeps): Promise<number> {
   );
   if (createdFolder) log(`Đã tạo thư mục Drive. Hãy lưu DRIVE_FOLDER_ID=${folderId} vào GitHub Secrets.`);
 
-  const mirrored = await step(
+  await step(
     'mirror_sheet',
-    () => mirrorSheet({ snapshot, sheets, sheetId: env.SHEET_ID, now: deps.now }),
+    () =>
+      mirrorSheet({
+        snapshot,
+        sheets,
+        sheetId: env.SHEET_ID,
+        now: deps.now,
+        // Ghi lại id ngay khi tạo, kể cả khi bước ghi tab sau đó lỗi (không để Sheet mồ côi không rõ id).
+        onCreated: async (id) => {
+          log(`Đã tạo Google Sheet. Hãy lưu SHEET_ID=${id} vào GitHub Secrets.`);
+          await record('mirror_sheet_created', true, `created SHEET_ID=${id}`);
+        },
+      }),
     (r) => `${r.tabs} tabs` + (r.created ? `; created SHEET_ID=${r.sheetId}` : ''),
   );
-  if (mirrored?.created) log(`Đã tạo Google Sheet. Hãy lưu SHEET_ID=${mirrored.sheetId} vào GitHub Secrets.`);
 
   return failed ? 1 : 0;
 }

@@ -107,11 +107,16 @@ export async function mirrorSheet(opts: {
   sheets: SheetsApi;
   sheetId?: string;
   now?: Date;
+  /** Gọi ngay sau khi tạo Sheet mới, trước khi ghi tab: để id không bị mất nếu bước ghi sau đó lỗi. */
+  onCreated?: (sheetId: string) => void | Promise<void>;
 }): Promise<{ sheetId: string; created: boolean; tabs: number }> {
   const tabNames = [...TABLES.map((t) => t.name), CURRENT_TAB];
   let sheetId = opts.sheetId ?? '';
   const created = !sheetId;
-  if (created) sheetId = await opts.sheets.createSpreadsheet('Tai chinh - ban sao hang ngay', tabNames);
+  if (created) {
+    sheetId = await opts.sheets.createSpreadsheet('Tai chinh - ban sao hang ngay', tabNames);
+    await opts.onCreated?.(sheetId);
+  }
 
   for (const t of TABLES) {
     await opts.sheets.writeTab(sheetId, t.name, tableToSheetValues(opts.snapshot[t.name] ?? []));

@@ -40,7 +40,7 @@ describe('RateTablesPage', () => {
   test('rate table editor shows overlap error and disables save', async () => {
     setup();
     fireEvent.click(await screen.findByRole('button', { name: 'Thêm bảng lãi' }));
-    fireEvent.change(screen.getByLabelText('Tên bảng lãi'), { target: { value: 'CCCD ABC' } });
+    fireEvent.change(screen.getByLabelText('Tên bảng lãi'), { target: { value: 'CCTG ABC' } });
     fillRow(1, '0', '6', '2');
     fireEvent.click(screen.getByRole('button', { name: 'Thêm dòng' }));
     fillRow(2, '3', '12', '5,5');
@@ -52,14 +52,14 @@ describe('RateTablesPage', () => {
     saveRateTable.mockResolvedValue('t1');
     setup();
     fireEvent.click(await screen.findByRole('button', { name: 'Thêm bảng lãi' }));
-    fireEvent.change(screen.getByLabelText('Tên bảng lãi'), { target: { value: 'CCCD ABC' } });
+    fireEvent.change(screen.getByLabelText('Tên bảng lãi'), { target: { value: 'CCTG ABC' } });
     fillRow(1, '0', '6', '5,5');
     const save = screen.getByRole('button', { name: 'Lưu' }) as HTMLButtonElement;
     expect(save.disabled).toBe(false);
     fireEvent.click(save);
     await waitFor(() => expect(saveRateTable).toHaveBeenCalled());
     expect(saveRateTable).toHaveBeenCalledWith({
-      name: 'CCCD ABC',
+      name: 'CCTG ABC',
       tableId: null,
       rows: [{ unit: 'month', from_n: 0, to_n: 6, annual_rate: 0.055 }],
     });

@@ -119,7 +119,7 @@ export function CdForm() {
       {estimate && <p className="rounded bg-slate-50 p-2 text-sm font-medium">Ước tính khi đáo hạn theo bảng lãi: {estimate}</p>}
       <Issues issues={issues} />
       <ErrorText error={guard.error} />
-      <SubmitButton label="Lưu CCCD" disabled={issues.length > 0} pending={guard.pending} />
+      <SubmitButton label="Lưu CCTG" disabled={issues.length > 0} pending={guard.pending} />
     </form>
   );
 }

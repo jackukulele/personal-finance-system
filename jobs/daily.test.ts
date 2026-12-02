@@ -97,6 +97,21 @@ describe('runDaily', () => {
     expect(runs.find((r) => r.job === 'backup')?.detail).toContain('folder-new');
   });
 
+  test('records and logs a newly created sheet id even when writing the tabs then fails', async () => {
+    const { deps, runs, logs } = makeDeps();
+    deps.env = { ...deps.env, SHEET_ID: '' };
+    deps.sheets.writeTab = async () => {
+      throw new Error('rate limited');
+    };
+    expect(await runDaily(deps)).toBe(1);
+    expect(logs.join(' ')).toContain('SHEET_ID=sheet-new');
+    expect(runs.find((r) => r.job === 'mirror_sheet_created')).toMatchObject({
+      ok: true,
+      detail: expect.stringContaining('sheet-new'),
+    });
+    expect(runs.find((r) => r.job === 'mirror_sheet')).toMatchObject({ ok: false, detail: expect.stringContaining('rate limited') });
+  });
+
   test('never logs secrets or row contents, even from error messages', async () => {
     const { deps, runs, logs } = makeDeps();
     deps.drive.uploadFile = async () => {

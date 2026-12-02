@@ -93,4 +93,16 @@ describe('mirrorSheet', () => {
     expect(r.created).toBe(true);
     expect(created[0]!.tabs).toContain(CURRENT_TAB);
   });
+
+  test('reports a new spreadsheet id via onCreated before writing tabs (so a later failure does not lose it)', async () => {
+    const { sheets } = fakeSheets();
+    const seen: string[] = [];
+    sheets.writeTab = async () => {
+      throw new Error('boom');
+    };
+    await expect(
+      mirrorSheet({ snapshot: snapshot(), sheets, sheetId: '', onCreated: (id) => void seen.push(id) }),
+    ).rejects.toThrow('boom');
+    expect(seen).toEqual(['sheet-new']);
+  });
 });

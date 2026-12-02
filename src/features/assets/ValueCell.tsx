@@ -23,7 +23,7 @@ export function ValueCell({ row, testId }: { row: AssetRow; testId: string }) {
   );
 }
 
-/** Số còn lại: VND cho tiết kiệm/CCCD, số lượng + đơn vị cho vàng/quỹ. */
+/** Số còn lại: VND cho tiết kiệm/CCTG, số lượng + đơn vị cho vàng/quỹ. */
 export function remainingText(row: AssetRow): string {
   if (!isQuantityAsset(row.assetType)) return formatVnd(row.remaining);
   const unit = row.assetType === 'fund_lot' ? 'CCQ' : (row.unit ?? '');

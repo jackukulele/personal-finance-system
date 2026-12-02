@@ -15,13 +15,22 @@ type Props = { account: QrAccount; amount?: number; message?: string };
 
 const input = 'min-h-11 w-full rounded border border-slate-300 p-2 text-base';
 
+/** Xoá nội dung canvas (đặt lại kích thước là cách xoá chắc chắn, kể cả khi không lấy được context). */
+function clearCanvas(c: HTMLCanvasElement | null): void {
+  if (!c) return;
+  c.width = 0;
+  c.height = 0;
+}
+
 /** Vẽ QR VietQR cục bộ (không gọi dịch vụ ngoài) lên canvas. */
 export function QrCard({ account, amount, message }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [amountText, setAmountText] = useState(amount ? String(amount) : '');
   const [msg, setMsg] = useState(message ?? '');
   const [error, setError] = useState<string | null>(null);
+  const [copyError, setCopyError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const copiedTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const bank = BANKS.find((b) => b.bin === account.bank_bin);
 
   useEffect(() => {
@@ -35,24 +44,31 @@ export function QrCard({ account, amount, message }: Props) {
         message: msg.trim() === '' ? undefined : msg.trim(),
       });
     } catch (e) {
+      // Không để lại QR cũ (số tiền / nội dung trước) có thể bị quét nhầm.
+      clearCanvas(canvas.current);
       setError(e instanceof Error ? e.message : String(e));
       return;
     }
     setError(null);
     if (canvas.current) {
-      QRCode.toCanvas(canvas.current, payload, { width: 256, margin: 2 }).catch((e: unknown) =>
-        setError(e instanceof Error ? e.message : String(e)),
-      );
+      QRCode.toCanvas(canvas.current, payload, { width: 256, margin: 2 }).catch((e: unknown) => {
+        clearCanvas(canvas.current);
+        setError(e instanceof Error ? e.message : String(e));
+      });
     }
   }, [account.bank_bin, account.account_no, amountText, msg]);
+
+  useEffect(() => () => clearTimeout(copiedTimer.current), []);
 
   async function copy() {
     try {
       await navigator.clipboard.writeText(account.account_no);
+      setCopyError(null);
       setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+      clearTimeout(copiedTimer.current);
+      copiedTimer.current = setTimeout(() => setCopied(false), 2000);
     } catch {
-      setError('Không sao chép được, hãy chép thủ công');
+      setCopyError('Không sao chép được, hãy chép thủ công');
     }
   }
 
@@ -77,7 +93,7 @@ export function QrCard({ account, amount, message }: Props) {
           {account.holder_name}
         </div>
       </div>
-      <canvas ref={canvas} aria-label="Mã QR" className="max-w-full" />
+      <canvas ref={canvas} aria-label="Mã QR" hidden={!!error} className="max-w-full" />
       <div className="grid w-full grid-cols-1 gap-2">
         <label className="flex flex-col gap-1 text-sm">
           Số tiền (không bắt buộc)
@@ -88,9 +104,9 @@ export function QrCard({ account, amount, message }: Props) {
           <input value={msg} onChange={(e) => setMsg(e.target.value)} maxLength={50} className={input} />
         </label>
       </div>
-      {error && (
+      {(error || copyError) && (
         <p role="alert" className="text-sm text-red-600">
-          {error}
+          {[error, copyError].filter(Boolean).join(' · ')}
         </p>
       )}
       <div className="flex w-full gap-2">
