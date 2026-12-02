@@ -197,3 +197,43 @@ describe('templates', () => {
     });
   }
 });
+
+describe('strict structure (fix round 1)', () => {
+  const MHEAD = 'import_key,opened_on,metal,unit,quantity,total,price_key';
+  test('field-count mismatch (unquoted VN decimal) is a line error and the row is not imported', () => {
+    const r = parseImport('metal', `${MHEAD}\na,01/01/2020,gold,luong,2,5,150.000.000,SJC`, CAT);
+    expect(r.ops).toEqual([]);
+    expect(r.errors).toHaveLength(1);
+    expect(r.errors[0].line).toBe(2);
+    expect(r.errors[0].message).toContain('8 ô');
+  });
+
+  test('unterminated quote is reported as line errors, no ops', () => {
+    const r = parseImport('metal', `${MHEAD}\na,01/01/2020,gold,luong,"2,5,150000,SJC\nb,01/01/2020,gold,luong,1,100,SJC`, CAT);
+    expect(r.ops).toEqual([]);
+    expect(r.errors.length).toBeGreaterThan(0);
+  });
+
+  test('unrecognised header column is an error naming the column', () => {
+    const r = parseImport('savings', SAV_HEAD + ',close_on,proceed\na,15/03/2016,12,15/03/2017,5,1000000,postpaid,,', CAT);
+    expect(r.ops).toEqual([]);
+    expect(r.errors.map((e) => e.message).join('|')).toContain('"close_on"');
+    expect(r.errors.map((e) => e.message).join('|')).toContain('"proceed"');
+    expect(r.errors.every((e) => e.line === 1)).toBe(true);
+  });
+
+  test('ambiguous diacritic-insensitive name is a line error; exact match wins', () => {
+    const cat: CatalogIndex = { ...EMPTY, person: named('Hùng', 'Hưng') };
+    const head = SAV_HEAD + ',legal_owner';
+    const row = (o: string) => `a,15/03/2016,12,15/03/2017,5,1000000,postpaid,${o}`;
+    const amb = parseImport('savings', `${head}\n${row('Hung')}`, cat);
+    expect(amb.errors).toHaveLength(1);
+    expect(amb.errors[0].message).toContain('khớp nhiều');
+    expect(amb.unknownNames).toEqual([]);
+    const exact = parseImport('savings', `${head}\n${row('hưng')}`, cat);
+    expect(exact.errors).toEqual([]);
+    expect((exact.ops[0].payload as { base: { legal_owner_id: string } }).base.legal_owner_id).toBe(cat.person[1].id);
+    const uniq = parseImport('savings', `${head}\n${row('HUNG')}`, { ...EMPTY, person: named('Hùng') });
+    expect(uniq.errors).toEqual([]);
+  });
+});

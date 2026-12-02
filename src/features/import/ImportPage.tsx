@@ -7,6 +7,7 @@ import { useCatalog, useCreateCatalogItem, type CatalogKind } from '../catalogs/
 import { useSubAccounts } from '../funds/useSubAccounts';
 import { primaryBtnCls, secondaryBtnCls, inputCls } from '../assets/forms/fields';
 import { executeOp } from './runOp';
+import { DISCARD_WARNING, progressText, summarizeProgress } from './progress';
 
 const TYPES: { value: ImportType; label: string }[] = [
   { value: 'savings', label: 'Tiết kiệm' },
@@ -79,6 +80,11 @@ export function ImportPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [csv, type, ready, person.data, purpose.data, platform.data, institution.data, rateTable.data, subAccount.data]);
 
+  /** Đổi tệp/loại khi đã nhập dở sẽ làm nhập trùng: hỏi xác nhận. */
+  function confirmDiscard(): boolean {
+    return done === 0 || window.confirm(DISCARD_WARNING);
+  }
+
   function reset(nextCsv: string | null) {
     setCsv(nextCsv);
     setDone(0);
@@ -114,9 +120,9 @@ export function ImportPage() {
       }
       setMessage({ ok: true, text: `Đã nhập xong ${list.length} thao tác` });
     } catch (e) {
-      const upTo = i > 0 ? `Đã nhập đến dòng ${list[i - 1].line}` : 'Chưa nhập dòng nào';
       const msg = e instanceof Error ? e.message : String(e);
-      setMessage({ ok: false, text: `${upTo}; lỗi ở dòng ${list[i].line}: ${msg}` });
+      const p = progressText(summarizeProgress(list, i));
+      setMessage({ ok: false, text: `${p}. Lỗi ở dòng ${list[i].line}: ${msg}` });
     } finally {
       busy.current = false;
       setRunning(false);
@@ -144,6 +150,7 @@ export function ImportPage() {
           value={type}
           disabled={running}
           onChange={(e) => {
+            if (!confirmDiscard()) return;
             setType(e.target.value as ImportType);
             reset(null);
           }}
@@ -165,6 +172,10 @@ export function ImportPage() {
           className={inputCls}
           onChange={(e) => {
             const f = e.target.files?.[0];
+            if (f && !confirmDiscard()) {
+              e.target.value = '';
+              return;
+            }
             if (f) void readFile(f).then(reset, (err: Error) => setMessage({ ok: false, text: err.message }));
           }}
         />
@@ -209,7 +220,7 @@ export function ImportPage() {
             )}
           </div>
           {(running || done > 0) && (
-            <p className="text-sm text-slate-600">Tiến độ: {done}/{total}</p>
+            <p className="text-sm text-slate-600">Tiến độ: {progressText(summarizeProgress(preview.ordered, done))}</p>
           )}
         </div>
       )}

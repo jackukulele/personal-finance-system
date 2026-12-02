@@ -24,24 +24,69 @@ export function parseDate(s: string): string | undefined {
   return `${String(y).padStart(4, '0')}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
 }
 
+/** Khớp đúng (không phân biệt hoa/thường, giữ dấu) trước; chỉ khi không có mới khớp không dấu và phải duy nhất. */
+export function matchName(
+  items: { id: string; name: string }[],
+  name: string,
+): { id?: string; ambiguous?: string[] } {
+  const exactKey = name.trim().normalize('NFC').toLowerCase();
+  const exact = items.filter((c) => c.name.trim().normalize('NFC').toLowerCase() === exactKey);
+  if (exact.length === 1) return { id: exact[0].id };
+  if (exact.length > 1) return { ambiguous: exact.map((c) => c.name) };
+  const foldKey = normalizeVi(name.trim());
+  const folded = items.filter((c) => normalizeVi(c.name.trim()) === foldKey);
+  if (folded.length === 1) return { id: folded[0].id };
+  if (folded.length > 1) return { ambiguous: folded.map((c) => c.name) };
+  return {};
+}
+
 const decimalsOk = (n: number, d: number) => Math.round(n * 10 ** d) / 10 ** d === n;
 
-/** Đọc CSV: bỏ BOM, hàng trống bị bỏ qua nhưng giữ số dòng thật (tiêu đề = dòng có chữ đầu tiên). */
-export function readCsv(csv: string): { header: string[]; rows: { line: number; cells: Record<string, string> }[] } {
-  const res = Papa.parse<string[]>(csv.replace(/^\uFEFF/, ''), { skipEmptyLines: false });
+export type CsvRows = {
+  header: string[];
+  headerLine: number;
+  rows: { line: number; cells: Record<string, string> }[];
+  rowErrors: ImportError[];
+};
+
+/**
+ * Đọc CSV: bỏ BOM, hàng trống bị bỏ qua nhưng giữ số dòng thật (tiêu đề = dòng có chữ đầu tiên).
+ * Dòng có số ô khác tiêu đề, hoặc lỗi dấu nháy của Papa, thành rowErrors (dòng đó không được nhập).
+ */
+export function readCsv(csv: string): CsvRows {
+  const res = Papa.parse<string[]>(csv.replace(/^﻿/, ''), { skipEmptyLines: false, delimiter: ',' });
   const all = res.data.map((cells, i) => ({ line: i + 1, cells }));
   const blank = (cells: string[]) => cells.every((c) => c.trim() === '');
   const content = all.filter((r) => !blank(r.cells));
-  if (content.length === 0) return { header: [], rows: [] };
+  if (content.length === 0) return { header: [], headerLine: 1, rows: [], rowErrors: [] };
   const header = content[0].cells.map((h) => h.trim().toLowerCase());
-  const rows = content.slice(1).map(({ line, cells }) => {
+  const rowErrors: ImportError[] = [];
+  const bad = new Set<number>();
+  for (const e of res.errors) {
+    if (e.type !== 'Quotes' || e.row === undefined) continue;
+    const line = all[e.row]?.line ?? e.row + 1;
+    rowErrors.push({ line, message: 'Dấu nháy kép không hợp lệ hoặc chưa đóng' });
+    bad.add(line);
+  }
+  const rows: CsvRows['rows'] = [];
+  for (const { line, cells } of content.slice(1)) {
+    if (cells.length !== header.length) {
+      if (!bad.has(line)) {
+        rowErrors.push({
+          line,
+          message: `Dòng có ${cells.length} ô nhưng tiêu đề có ${header.length} cột (số thập phân dạng 2,5 phải đặt trong dấu nháy kép)`,
+        });
+      }
+      continue;
+    }
+    if (bad.has(line)) continue;
     const rec: Record<string, string> = {};
     header.forEach((h, i) => {
-      if (h) rec[h] = (cells[i] ?? '').trim();
+      if (h) rec[h] = cells[i].trim();
     });
-    return { line, cells: rec };
-  });
-  return { header, rows };
+    rows.push({ line, cells: rec });
+  }
+  return { header, headerLine: content[0].line, rows, rowErrors };
 }
 
 /** Đọc từng ô của một dòng; mọi lỗi dồn vào `errs` (trả null khi trống/lỗi). */
@@ -147,10 +192,13 @@ export class Row {
   catalog(kind: CatalogKind, col: string): string | null {
     const name = this.str(col);
     if (name === '') return null;
-    const key = normalizeVi(name);
-    const hit = this.cx.catalogs[kind].find((c) => normalizeVi(c.name) === key);
-    if (hit) return hit.id;
-    const k = `${kind}|${key}`;
+    const m = matchName(this.cx.catalogs[kind], name);
+    if (m.id) return m.id;
+    if (m.ambiguous) {
+      this.fail(`Cột ${col}: tên "${name}" khớp nhiều mục (${m.ambiguous.join(', ')}); hãy ghi đúng dấu`);
+      return null;
+    }
+    const k = `${kind}|${name.normalize('NFC').toLowerCase()}`;
     if (!this.cx.unknown.has(k)) this.cx.unknown.set(k, { kind, name });
     return null;
   }
@@ -158,13 +206,16 @@ export class Row {
   existing(kind: 'rateTable' | 'subAccount', col: string, label: string): string | null {
     const name = this.str(col);
     if (name === '') return this.missing(col);
-    const key = normalizeVi(name);
-    const hit = this.cx.catalogs[kind].find((c) => normalizeVi(c.name) === key);
-    if (!hit) {
+    const m = matchName(this.cx.catalogs[kind], name);
+    if (m.ambiguous) {
+      this.fail(`Cột ${col}: tên "${name}" khớp nhiều ${label} (${m.ambiguous.join(', ')}); hãy ghi đúng dấu`);
+      return null;
+    }
+    if (!m.id) {
       this.fail(`Cột ${col}: không tìm thấy ${label} "${name}" (phải tạo trước khi import)`);
       return null;
     }
-    return hit.id;
+    return m.id;
   }
 
   flush(): boolean {

@@ -1,6 +1,6 @@
-import { REQUIRED_COLUMNS } from './templates';
+import { REQUIRED_COLUMNS, TEMPLATE_COLUMNS } from './templates';
 import { Row, readCsv, type Ctx } from './reader';
-import type { CatalogIndex, ImportOp, ImportType, ParseResult } from './types';
+import type { CatalogIndex, ImportError, ImportOp, ImportType, ParseResult } from './types';
 
 const MODES = ['postpaid', 'prepaid_spent', 'prepaid_subbook'] as const;
 const METALS = ['gold', 'silver'] as const;
@@ -184,11 +184,17 @@ function parsePriceRows(rows: RawRow[], cx: Ctx, out: ImportOp[]) {
 /** Phân tích CSV thành các thao tác (thuần, không I/O). Thứ tự thực thi: dùng `orderOps`. */
 export function parseImport(type: ImportType, csv: string, catalogs: CatalogIndex): ParseResult {
   const cx: Ctx = { catalogs, errors: [], unknown: new Map() };
-  const { header, rows } = readCsv(csv);
+  const { header, headerLine, rows, rowErrors } = readCsv(csv);
+  const headerErrors: ImportError[] = [];
   const missing = REQUIRED_COLUMNS[type].filter((c) => !header.includes(c));
-  if (missing.length > 0) {
-    return { ops: [], errors: [{ line: 1, message: `Thiếu cột bắt buộc: ${missing.join(', ')}` }], unknownNames: [] };
+  if (missing.length > 0) headerErrors.push({ line: headerLine, message: `Thiếu cột bắt buộc: ${missing.join(', ')}` });
+  const known = new Set(TEMPLATE_COLUMNS[type]);
+  const unknownCols = [...new Set(header.filter((h) => h !== '' && !known.has(h)))];
+  for (const h of unknownCols) {
+    headerErrors.push({ line: headerLine, message: `Cột không nhận ra: "${h}" (kiểm tra chính tả so với tệp mẫu)` });
   }
+  if (headerErrors.length > 0) return { ops: [], errors: headerErrors, unknownNames: [] };
+  cx.errors.push(...rowErrors);
   const ops: ImportOp[] = [];
   if (type === 'fund_ops') parseFundRows(rows, cx, ops);
   else if (type === 'prices') parsePriceRows(rows, cx, ops);

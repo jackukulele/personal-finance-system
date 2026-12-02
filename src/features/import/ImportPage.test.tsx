@@ -100,13 +100,32 @@ describe('ImportPage', () => {
     sellPosition.mockRejectedValueOnce(new Error('Không được bán vượt số còn lại'));
     await upload(GOOD);
     fireEvent.click(screen.getByRole('button', { name: 'Bắt đầu nhập' }));
-    expect(await screen.findByText(/lỗi ở dòng 2: Không được bán vượt số còn lại/)).toBeTruthy();
-    expect(screen.getByText(/Đã nhập đến dòng 3/)).toBeTruthy();
+    expect(await screen.findByText(/Lỗi ở dòng 2: Không được bán vượt số còn lại/)).toBeTruthy();
+    expect(screen.getAllByText(/Đã nhập 2\/4 thao tác, tới hết ngày 2017-03-15/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/dòng đang dở[^;]*: 2, 3/).length).toBeGreaterThan(0);
     expect(parentUpdate).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: /Tiếp tục từ dòng/ }));
     await screen.findByText(/Đã nhập xong/);
     expect(createSavings).toHaveBeenCalledTimes(2);
     expect(sellPosition).toHaveBeenCalledTimes(2);
     expect(parentUpdate).toHaveBeenCalledTimes(1);
+  });
+
+  test('choosing a new file after a partial import asks for confirmation', async () => {
+    setup();
+    sellPosition.mockRejectedValueOnce(new Error('boom'));
+    await upload(GOOD);
+    fireEvent.click(screen.getByRole('button', { name: 'Bắt đầu nhập' }));
+    await screen.findByText(/Lỗi ở dòng 2: boom/);
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    const input = document.querySelector('input[type=file]') as HTMLInputElement;
+    fireEvent.change(input, { target: { files: [new File([GOOD], 'y.csv')] } });
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(confirm.mock.calls[0][0]).toContain('nhập trùng');
+    expect(screen.getByRole('button', { name: /Tiếp tục từ dòng/ })).toBeTruthy();
+    confirm.mockReturnValue(true);
+    fireEvent.change(input, { target: { files: [new File([GOOD], 'y.csv')] } });
+    expect(await screen.findByRole('button', { name: 'Bắt đầu nhập' })).toBeTruthy();
+    confirm.mockRestore();
   });
 });
