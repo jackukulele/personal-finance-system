@@ -1,6 +1,6 @@
 import { useId, useRef, useState, type ReactNode } from 'react';
 import { CatalogSelect } from '../../../components/CatalogSelect';
-import { formatVnd, parseQuantity, parseVnd } from '../../../domain/money';
+import { formatVnd, parsePercent, parseQuantity, parseVnd } from '../../../domain/money';
 import { todayVN } from '../../../domain/dates';
 
 export const inputCls = 'min-h-11 w-full rounded border border-slate-300 p-2 text-base';
@@ -20,10 +20,7 @@ export function tryParse(fn: (s: string) => number, s: string): number | undefin
 export const tryVnd = (s: string) => tryParse(parseVnd, s);
 export const tryQty = (s: string) => tryParse(parseQuantity, s);
 /** "5,5" (% per year) -> 0.055, exact to 5 decimals. */
-export const tryPercent = (s: string) => {
-  const p = tryQty(s);
-  return p === undefined ? undefined : Math.round(p * 1000) / 100000;
-};
+export const tryPercent = (s: string) => tryParse(parsePercent, s);
 
 export const decimalsOk = (n: number, d: number) => Math.round(n * 10 ** d) / 10 ** d === n;
 /** Rate fraction -> percent text that round-trips exactly through tryPercent (numeric(7,5)). */

@@ -13,6 +13,7 @@ import { NewAssetPage } from '../features/assets/NewAssetPage';
 import { SubAccountsPage } from '../features/funds/SubAccountsPage';
 import { AssetsPage } from '../features/assets/AssetsPage';
 import { AssetDetailPage } from '../features/assets/AssetDetailPage';
+import { ImportPage } from '../features/import/ImportPage';
 
 function Placeholder({ title }: { title: string }) {
   return (
@@ -104,7 +105,7 @@ export function AppRoutes() {
         <Route path="more/rates" element={<RateTablesPage />} />
         <Route path="more/prices" element={<ManualPricesPage />} />
         <Route path="more/funds" element={<SubAccountsPage />} />
-        <Route path="more/import-export" element={<Placeholder title="Import / Export" />} />
+        <Route path="more/import-export" element={<ImportPage />} />
         <Route path="more/login-log" element={<LoginLogPage />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />

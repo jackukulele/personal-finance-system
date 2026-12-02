@@ -57,3 +57,8 @@ export function toNum(v: string | number | null): number {
   }
   return Number(t);
 }
+
+/** "5,5" (% mỗi năm) → 0.055, chính xác tới 5 chữ số thập phân (numeric(7,5)). */
+export function parsePercent(s: string): number {
+  return Math.round(parseQuantity(s) * 1000) / 100000;
+}
