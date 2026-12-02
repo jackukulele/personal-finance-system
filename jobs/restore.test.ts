@@ -1,13 +1,14 @@
 import { gzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { TABLES } from './lib/supabaseAdmin';
-import { chunk, orderSelfRef, parseBackup, remapOwner, restore, RESTORE_ORDER, type RestoreDb } from './restore';
+import { chunk, orderSelfRef, parseBackup, remapOwner, restore, RESTORE_ORDER, type ConflictMode, type RestoreDb } from './restore';
 
-function fakeDb(positions = 0) {
-  const calls: { table: string; n: number; conflict: string[] | null }[] = [];
+function fakeDb(counts: Record<string, number> = {}) {
+  const calls: { table: string; n: number; ids: unknown[]; conflict: ConflictMode | null }[] = [];
   const db: RestoreDb = {
-    countPositions: async () => positions,
-    insertBatch: async (table, rows, conflict) => void calls.push({ table, n: rows.length, conflict }),
+    countRows: async (t) => counts[t] ?? 0,
+    insertBatch: async (table, rows, conflict) =>
+      void calls.push({ table, n: rows.length, ids: rows.map((r) => r.id), conflict }),
   };
   return { db, calls };
 }
@@ -69,19 +70,32 @@ describe('restore', () => {
     transactions: [{ id: 't1', owner_id: 'old', related_txn_id: 't0' }, { id: 't0', owner_id: 'old', related_txn_id: null }],
     catalog_items: [{ id: 'c', owner_id: 'old' }, { id: 'd', owner_id: 'old' }, { id: 'e', owner_id: 'old' }],
   };
-  it('refuses a DB that already has positions unless forced', async () => {
-    const { db, calls } = fakeDb(3);
-    await expect(restore({ db, snapshot, ownerId: 'new', log: () => {} })).rejects.toThrow(/--force/);
-    expect(calls).toHaveLength(0);
-    await expect(restore({ db, snapshot, ownerId: 'new', force: true, log: () => {} })).resolves.toEqual({ tables: 2, rows: 5 });
-    expect(calls.every((c) => c.conflict !== null)).toBe(true);
+  it('refuses a DB that already has data in any table unless forced', async () => {
+    for (const t of ['positions', 'bank_accounts', 'prices', 'planned_cashflows', 'catalog_items']) {
+      const { db, calls } = fakeDb({ [t]: 3 });
+      await expect(restore({ db, snapshot, ownerId: 'new', log: () => {} })).rejects.toThrow(new RegExp(t));
+      expect(calls).toHaveLength(0);
+    }
   });
-  it('batches in FK order, plain insert on a fresh DB, logs counts only', async () => {
-    const { db, calls } = fakeDb(0);
+  it('ignores job_runs / login_events rows already written by the heartbeat', async () => {
+    const { db } = fakeDb({ job_runs: 5, login_events: 2 });
+    await expect(restore({ db, snapshot, ownerId: 'new', log: () => {} })).resolves.toEqual({ tables: 2, rows: 5 });
+  });
+  it('force mode skips existing rows (ignoreDuplicates) and never overwrites', async () => {
+    const { db, calls } = fakeDb({ positions: 3, bank_accounts: 1 });
+    await expect(restore({ db, snapshot, ownerId: 'new', force: true, log: () => {} })).resolves.toEqual({ tables: 2, rows: 5 });
+    expect(calls.map((c) => c.conflict)).toEqual([
+      { onConflict: 'id', ignoreDuplicates: true },
+      { onConflict: 'id', ignoreDuplicates: true },
+    ]);
+  });
+  it('batches in FK order with parents first, plain insert on a fresh DB, logs counts only', async () => {
+    const { db, calls } = fakeDb();
     const logs: string[] = [];
     await restore({ db, snapshot, ownerId: 'new', batchSize: 2, log: (m) => logs.push(m) });
     expect(calls.map((c) => [c.table, c.n])).toEqual([['catalog_items', 2], ['catalog_items', 1], ['transactions', 2]]);
+    expect(calls[2]!.ids).toEqual(['t0', 't1']);
     expect(calls.every((c) => c.conflict === null)).toBe(true);
-    expect(logs.join('\n')).not.toMatch(/old|new|t0/);
+    expect(logs.join(' ')).not.toMatch(/old|new|t0/);
   });
 });

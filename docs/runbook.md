@@ -51,7 +51,7 @@ Các bước (thứ tự quan trọng):
    ```
    (PowerShell: `$env:SUPABASE_URL='...'; $env:SUPABASE_SERVICE_ROLE_KEY='...'; npm run job:restore -- .\backup-YYYY-MM-DD.json.gz`.)
    - Thứ tự nạp theo khoá ngoại: `catalog_items`, `positions` (cha trước con theo `parent_id`), `transactions` (theo `related_txn_id`), `login_events`, `job_runs`, `savings_details`, `subbook_contributions`, `rate_tables`, `rate_table_rows`, `cd_details`, `metal_details`, `fund_sub_accounts`, `fund_details`, `lot_consumptions`, `planned_cashflows`, `bank_accounts`, `prices`. Nạp theo lô 500 dòng.
-   - Công cụ **từ chối chạy** nếu DB đích đã có `positions`, trừ khi thêm `--force` (khi đó ghi đè theo khoá chính; dùng để chạy lại sau khi lỗi giữa chừng).
+   - Công cụ **từ chối chạy** nếu DB đích đã có dữ liệu ở bất kỳ bảng nào (trừ `job_runs`, `login_events`), trừ khi thêm `--force` (khi đó bỏ qua dòng đã có (ON CONFLICT DO NOTHING); dùng để chạy lại tiếp tục sau khi lỗi giữa chừng).
    - Công cụ không in nội dung dòng dữ liệu, chỉ in tên bảng và số dòng.
    - Trigger chặn sửa/xoá `transactions` (append-only) **không cản** việc nạp, vì nạp chỉ là INSERT. Đừng dùng `TRUNCATE`/`DELETE` trên `transactions`; nếu phải làm lại từ đầu, hãy tạo project mới hoặc chạy `supabase db reset` trên bản thử, không gỡ trigger trên bản thật.
 4. Kiểm tra: số dòng mỗi bảng khớp log của lần chạy `job_runs` ở bản sao lưu; đăng nhập app (đăng ký lại TOTP), mở Dashboard, đối chiếu vài sổ với Google Sheet.
