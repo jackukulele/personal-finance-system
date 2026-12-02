@@ -14,15 +14,8 @@ import { SubAccountsPage } from '../features/funds/SubAccountsPage';
 import { AssetsPage } from '../features/assets/AssetsPage';
 import { AssetDetailPage } from '../features/assets/AssetDetailPage';
 import { ImportPage } from '../features/import/ImportPage';
-
-function Placeholder({ title }: { title: string }) {
-  return (
-    <section>
-      <h1 className="text-xl font-semibold">{title}</h1>
-      <p className="mt-2 text-slate-500">Đang xây dựng</p>
-    </section>
-  );
-}
+import { PlannedCashflowsPage } from '../features/cashflows/PlannedCashflowsPage';
+import { BankAccountsPage } from '../features/bank/BankAccountsPage';
 
 const MORE_LINKS = [
   { to: '/more/catalog', label: 'Danh mục' },
@@ -98,8 +91,8 @@ export function AppRoutes() {
         <Route index element={<AssetsPage />} />
         <Route path="add" element={<NewAssetPage />} />
         <Route path="assets/:id" element={<AssetDetailPage />} />
-        <Route path="cashflows" element={<Placeholder title="Thu/Chi" />} />
-        <Route path="bank-accounts" element={<Placeholder title="Danh bạ QR" />} />
+        <Route path="cashflows" element={<PlannedCashflowsPage />} />
+        <Route path="bank-accounts" element={<BankAccountsPage />} />
         <Route path="more" element={<MorePage />} />
         <Route path="more/catalog" element={<CatalogsPage />} />
         <Route path="more/rates" element={<RateTablesPage />} />

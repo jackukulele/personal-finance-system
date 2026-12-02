@@ -1,0 +1,52 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+
+const toCanvas = vi.fn();
+vi.mock('qrcode', () => ({
+  default: { toCanvas: (...a: unknown[]) => toCanvas(...a) },
+  toCanvas: (...a: unknown[]) => toCanvas(...a),
+}));
+
+import { QrCard } from './QrCard';
+
+const account = { nickname: 'Mẹ', bank_bin: '970436', account_no: '0011004123456', holder_name: 'NGUYEN VAN A' };
+const writeText = vi.fn();
+
+beforeEach(() => {
+  toCanvas.mockReset();
+  toCanvas.mockResolvedValue(undefined);
+  writeText.mockReset();
+  writeText.mockResolvedValue(undefined);
+  Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+});
+afterEach(cleanup);
+
+describe('QrCard', () => {
+  test('renders a canvas whose payload contains the account number', async () => {
+    render(<QrCard account={account} />);
+    await waitFor(() => expect(toCanvas).toHaveBeenCalled());
+    const [canvas, payload] = toCanvas.mock.calls[0];
+    expect(canvas).toBeInstanceOf(HTMLCanvasElement);
+    expect(payload).toContain('0011004123456');
+    expect(payload).toContain('970436');
+  });
+
+  test('amount and message are embedded in the payload', async () => {
+    render(<QrCard account={account} />);
+    await waitFor(() => expect(toCanvas).toHaveBeenCalled());
+    fireEvent.change(screen.getByLabelText('Số tiền (không bắt buộc)'), { target: { value: '150.000' } });
+    fireEvent.change(screen.getByLabelText('Nội dung (không bắt buộc)'), { target: { value: 'tra tien' } });
+    await waitFor(() => {
+      const last = toCanvas.mock.calls.at(-1)![1] as string;
+      expect(last).toContain('150000');
+      expect(last).toContain('tra tien');
+    });
+  });
+
+  test('copy button writes account number to clipboard', async () => {
+    render(<QrCard account={account} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Sao chép số TK' }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith('0011004123456'));
+  });
+});
