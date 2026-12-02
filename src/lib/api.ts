@@ -13,6 +13,7 @@ export const ERROR_VI: Record<string, string> = {
   'cannot transfer to the same sub-account': 'Không thể chuyển sang cùng một tiểu khoản',
   'cashflow is not pending': 'Khoản thu/chi này không còn ở trạng thái chờ',
   'cashflow not found': 'Không tìm thấy khoản thu/chi',
+  'cost must equal principal for savings and cd': 'Giá vốn của tiết kiệm và CCTG luôn bằng tiền gốc',
   'cost must not be negative': 'Giá vốn không được âm',
   'direction must be in or out': 'Chiều phải là thu hoặc chi',
   'due_on is required': 'Cần nhập ngày đến hạn',

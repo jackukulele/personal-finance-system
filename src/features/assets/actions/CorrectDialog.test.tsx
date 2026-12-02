@@ -109,4 +109,21 @@ describe('CorrectDialog', () => {
     expect((screen.getByRole('button', { name: 'Sửa' }) as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getByText(/tối đa 6 chữ số thập phân/)).toBeTruthy();
   });
+
+  test('savings / cd hide Giá vốn and never send cost (DB sets cost = principal)', async () => {
+    correctPosition.mockResolvedValue('p2');
+    setup({ ...base, amount: 100_000_000, remaining: 100_000_000, cost: 100_000_000, assetType: 'cd', detail: { contract_no: 'C', maturity_on: '2027-01-01' } });
+    expect(screen.queryByLabelText('Giá vốn')).toBeNull();
+    fireEvent.change(screen.getByLabelText('Số tiền / số lượng gốc'), { target: { value: '110.000.000' } });
+    fireEvent.change(screen.getByLabelText('Lý do sửa'), { target: { value: 'r' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Sửa' }));
+    await waitFor(() => expect(correctPosition).toHaveBeenCalledTimes(1));
+    expect(correctPosition.mock.calls[0][0].basePatch).toEqual({ amount: 110_000_000 });
+    cleanup();
+    setup({ ...base, assetType: 'savings', detail: { maturity_on: '2027-01-01', annual_rate: 0.05 } });
+    expect(screen.queryByLabelText('Giá vốn')).toBeNull();
+    cleanup();
+    setup({ ...base, assetType: 'metal', detail: {} });
+    expect(screen.getByLabelText('Giá vốn')).toBeTruthy();
+  });
 });

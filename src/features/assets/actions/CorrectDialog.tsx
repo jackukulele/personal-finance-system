@@ -36,6 +36,8 @@ export function CorrectDialog(p: { position: CorrectPosition; onClose: () => voi
   const isFund = pos.assetType === 'fund_lot';
   const qtyAsset = pos.assetType === 'metal' || isFund; // decimal amounts
   const canEditAmount = pos.remaining === pos.amount;
+  // Tiết kiệm / CCTG: giá vốn luôn bằng tiền gốc, DB tự đặt theo số tiền gốc mới.
+  const costFollowsPrincipal = pos.assetType === 'savings' || pos.assetType === 'cd';
   const d = pos.detail;
 
   const [base, setBase] = useState<BaseState>({
@@ -70,7 +72,7 @@ export function CorrectDialog(p: { position: CorrectPosition; onClose: () => voi
   put(basePatch, 'platform_txn_ref', base.txnRef.trim() || null, pos.platformTxnRef);
   put(basePatch, 'note', base.note.trim() || null, pos.note);
   if (canEditAmount && amountN !== undefined) put(basePatch, 'amount', amountN, pos.amount);
-  if (costN !== undefined) put(basePatch, 'cost', costN, pos.cost);
+  if (!costFollowsPrincipal && costN !== undefined) put(basePatch, 'cost', costN, pos.cost);
   if (!isFund) {
     put(basePatch, 'legal_owner_id', base.legalOwnerId, pos.legalOwnerId);
     put(basePatch, 'real_owner_id', base.realOwnerId, pos.realOwnerId);
@@ -101,7 +103,7 @@ export function CorrectDialog(p: { position: CorrectPosition; onClose: () => voi
   if (!changed) issues.push('Chưa có thay đổi nào');
   if (!reason.trim()) issues.push('Cần nhập lý do sửa');
   if (!base.openedOn) issues.push('Cần nhập ngày mở');
-  if (costN === undefined || costN < 0) issues.push('Giá vốn không hợp lệ');
+  if (!costFollowsPrincipal && (costN === undefined || costN < 0)) issues.push('Giá vốn không hợp lệ');
   if (canEditAmount && (amountN === undefined || amountN <= 0)) issues.push('Số lượng gốc phải lớn hơn 0');
   else if (canEditAmount && qtyAsset && !decimalsOk(amountN!, 6)) issues.push('Số lượng gốc tối đa 6 chữ số thập phân');
 
@@ -137,7 +139,7 @@ export function CorrectDialog(p: { position: CorrectPosition; onClose: () => voi
           ) : (
             <MoneyInput label="Số tiền / số lượng gốc" value={amount} onChange={setAmount} />
           ))}
-        <MoneyInput label="Giá vốn" value={cost} onChange={setCost} />
+        {!costFollowsPrincipal && <MoneyInput label="Giá vốn" value={cost} onChange={setCost} />}
         {pos.assetType === 'savings' && (
           <>
             <TextInput label="Số tài khoản" value={accountNo} onChange={setAccountNo} />

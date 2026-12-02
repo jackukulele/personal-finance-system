@@ -1,7 +1,7 @@
 import { gzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { TABLES } from './lib/supabaseAdmin';
-import { chunk, orderSelfRef, parseBackup, remapOwner, restore, RESTORE_ORDER, type ConflictMode, type RestoreDb } from './restore';
+import { chunk, orderSelfRef, parseBackup, remapOwner, restore, RESTORE_ORDER, supabaseRestoreDb, type ConflictMode, type RestoreDb } from './restore';
 
 function fakeDb(counts: Record<string, number> = {}) {
   const calls: { table: string; n: number; ids: unknown[]; conflict: ConflictMode | null }[] = [];
@@ -97,5 +97,26 @@ describe('restore', () => {
     expect(calls[2]!.ids).toEqual(['t0', 't1']);
     expect(calls.every((c) => c.conflict === null)).toBe(true);
     expect(logs.join(' ')).not.toMatch(/old|new|t0/);
+  });
+});
+
+describe('supabaseRestoreDb', () => {
+  it('counts with select("*") so tables without an id column work, and keeps the error message', async () => {
+    const selects: { table: string; cols: string }[] = [];
+    const client = {
+      from: (table: string) => ({
+        select: async (cols: string) => {
+          selects.push({ table, cols });
+          if (cols !== '*') return { count: null, error: { message: 'column "id" does not exist' } };
+          return table === 'bad' ? { count: null, error: { message: 'boom' } } : { count: 3, error: null };
+        },
+        insert: async () => ({ error: null }),
+        upsert: async () => ({ error: null }),
+      }),
+    };
+    const db = supabaseRestoreDb(client);
+    expect(await db.countRows('savings_details')).toBe(3);
+    expect(selects).toEqual([{ table: 'savings_details', cols: '*' }]);
+    await expect(db.countRows('bad')).rejects.toThrow('Đếm bảng bad lỗi: boom');
   });
 });

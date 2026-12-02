@@ -297,6 +297,47 @@ describe('correct_position', () => {
   });
 });
 
+describe('correct_position cost for savings/cd', () => {
+  test('principal correction on savings sets cost = new principal', async () => {
+    const db = await createTestDb();
+    const id = await createSavings(db);
+    const r = await q<{ id: string }>(db, 'select correct_position($1, $2::jsonb, $3::jsonb, $4) as id', [
+      id,
+      JSON.stringify({ amount: 110_000_000 }),
+      '{}',
+      'typo',
+    ]);
+    const n = await pos(db, r[0].id);
+    expect(toNum(n.remaining)).toBe(110_000_000);
+    expect(toNum(n.cost)).toBe(110_000_000);
+    const t = (await txns(db, r[0].id)).find((x) => x.kind === 'correct')!;
+    expect(toNum(t.cash)).toBe(-10_000_000);
+  });
+
+  test('savings: explicit cost matching the new principal is accepted, mismatched cost rejected', async () => {
+    const db = await createTestDb();
+    const id = await createSavings(db);
+    await expect(
+      q(db, 'select correct_position($1, $2::jsonb, $3::jsonb, $4)', [id, '{"cost":90000000}', '{}', 'x']),
+    ).rejects.toThrow('cost must equal principal for savings and cd');
+    await expect(
+      q(db, 'select correct_position($1, $2::jsonb, $3::jsonb, $4)', [
+        id,
+        '{"amount":110000000,"cost":100000000}',
+        '{}',
+        'x',
+      ]),
+    ).rejects.toThrow('cost must equal principal for savings and cd');
+    const r = await q<{ id: string }>(db, 'select correct_position($1, $2::jsonb, $3::jsonb, $4) as id', [
+      id,
+      '{"amount":110000000,"cost":110000000}',
+      '{}',
+      'x',
+    ]);
+    expect(toNum((await pos(db, r[0].id)).cost)).toBe(110_000_000);
+  });
+});
+
 describe('savings expected + rollover', () => {
   test('_savings_expected: 100_000_000 at 6% 2026-01-01 -> 2026-07-01 is 102_975_342', async () => {
     const db = await createTestDb();

@@ -126,6 +126,33 @@ export async function restore(opts: {
   return { tables, rows };
 }
 
+/** Tối thiểu phần client Supabase mà restore cần (để kiểm thử bằng client giả). */
+export interface RestoreClient {
+  from(table: string): {
+    select(cols: string, opts: { count: 'exact'; head: true }): PromiseLike<{ count: number | null; error: { message: string } | null }>;
+    insert(rows: Row[]): PromiseLike<{ error: { message: string; code?: string } | null }>;
+    upsert(rows: Row[], opts: ConflictMode): PromiseLike<{ error: { message: string; code?: string } | null }>;
+  };
+}
+
+/** Một số bảng chi tiết (savings_details, cd_details, ...) không có cột id: đếm bằng '*'. */
+export function supabaseRestoreDb(client: RestoreClient): RestoreDb {
+  return {
+    async countRows(table) {
+      const { count, error } = await client.from(table).select('*', { count: 'exact', head: true });
+      if (error) throw new Error(`Đếm bảng ${table} lỗi: ` + error.message.slice(0, 200));
+      return count ?? 0;
+    },
+    async insertBatch(table, rows, conflict) {
+      const q = conflict
+        ? client.from(table).upsert(rows, conflict)
+        : client.from(table).insert(rows);
+      const { error } = await q;
+      if (error) throw new Error(`Nạp bảng ${table} lỗi (${error.code ?? 'no-code'}): ${error.message.slice(0, 200)}`);
+    },
+  };
+}
+
 async function main(): Promise<void> {
   const args = process.argv.slice(2);
   const force = args.includes('--force');
@@ -143,20 +170,7 @@ async function main(): Promise<void> {
   if (error) throw new Error('Không đọc được người dùng: ' + error.message.slice(0, 200));
   if (data.users.length !== 1) throw new Error(`Cần đúng 1 người dùng, có ${data.users.length}`);
 
-  const db: RestoreDb = {
-    async countRows(table) {
-      const { count, error } = await client.from(table).select('id', { count: 'exact', head: true });
-      if (error) throw new Error(`Đếm bảng ${table} lỗi: ` + + error.message.slice(0, 200));
-      return count ?? 0;
-    },
-    async insertBatch(table, rows, conflict) {
-      const q = conflict
-        ? client.from(table).upsert(rows, conflict)
-        : client.from(table).insert(rows);
-      const { error } = await q;
-      if (error) throw new Error(`Nạp bảng ${table} lỗi (${error.code ?? 'no-code'}): ${error.message.slice(0, 200)}`);
-    },
-  };
+  const db = supabaseRestoreDb(client);
   const r = await restore({ db, snapshot, ownerId: data.users[0]!.id, force });
   console.log(`Xong: ${r.tables} bảng, ${r.rows} dòng.`);
 }

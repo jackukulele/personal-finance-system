@@ -147,4 +147,21 @@ describe('cd', () => {
     const t = await saveTable(db, rows, u2);
     await expect(createCd(db, t)).rejects.toThrow('rate table not found');
   });
+
+  test('correct_position on CD principal sets cost = new principal; mismatched cost rejected', async () => {
+    const db = await createTestDb();
+    const t = await saveTable(db);
+    const id = await createCd(db, t);
+    const run = (base: string) =>
+      asUser(db, aal2, async (tx) =>
+        (await tx.query<{ id: string }>('select correct_position($1, $2::jsonb, $3::jsonb, $4) as id', [id, base, '{}', 'x'])).rows[0].id,
+      );
+    await expect(run('{"amount":110000000,"cost":100000000}')).rejects.toThrow('cost must equal principal for savings and cd');
+    const child = await run('{"amount":110000000}');
+    const p = await asUser(db, aal2, async (tx) =>
+      (await tx.query<{ remaining: string; cost: string }>('select remaining, cost from positions where id = $1', [child])).rows[0],
+    );
+    expect(toNum(p.remaining)).toBe(110_000_000);
+    expect(toNum(p.cost)).toBe(110_000_000);
+  });
 });
