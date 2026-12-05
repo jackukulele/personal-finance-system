@@ -56,7 +56,14 @@ export function MfaEnrollPage() {
     const { error } = await supabase.auth.mfa.challengeAndVerify({ factorId, code: code.trim() });
     if (error) {
       setBusy(false);
-      setError('Mã không đúng, vui lòng thử lại');
+      const code = (error as { code?: string }).code;
+      if (code === 'mfa_verification_failed' || code === 'invalid_credentials') {
+        setError('Mã không đúng. Kiểm tra giờ trên điện thoại đang tự động, và dùng mã mới nhất.');
+      } else if (code === 'mfa_factor_not_found') {
+        setError('Mã QR này đã cũ (trang được mở ở nơi khác). Tải lại trang và quét mã QR mới.');
+      } else {
+        setError(`Không xác nhận được (${code ?? 'lỗi'}): ${error.message}`);
+      }
       return;
     }
     recordActivity(); // đăng nhập mới là một thao tác: RequireAal2 không coi phiên là hết hạn
