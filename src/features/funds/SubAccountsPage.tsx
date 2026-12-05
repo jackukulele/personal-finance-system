@@ -39,11 +39,22 @@ export function SubAccountsPage() {
         purpose_id: d.purposeId,
       };
       const { error } = id
-        ? await supabase.from('fund_sub_accounts').update(row).eq('id', id)
+        ? await supabase.rpc('update_fund_sub_account', {
+            sub_id: id,
+            new_name: row.name,
+            new_platform_id: row.platform_id,
+            new_legal_owner_id: row.legal_owner_id,
+            new_real_owner_id: row.real_owner_id,
+            new_manager_id: row.manager_id,
+            new_purpose_id: row.purpose_id,
+          })
         : await supabase.from('fund_sub_accounts').insert(row);
       if (error) throw new Error(translateError(error.message));
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['fund_sub_accounts'] }),
+    onSuccess: async () => {
+      await qc.invalidateQueries({ queryKey: ['fund_sub_accounts'] });
+      await qc.invalidateQueries({ queryKey: ['positions'] });
+    },
   });
 
   const issues = draft.name.trim() === '' ? ['Cần nhập tên tiểu khoản'] : [];
@@ -104,7 +115,7 @@ export function SubAccountsPage() {
         <h2 className="font-semibold">{editingId ? 'Sửa tiểu khoản' : 'Thêm tiểu khoản'}</h2>
         {editingId && (
           <p className="text-sm text-slate-500">
-            Đổi chủ sở hữu/nền tảng chỉ áp dụng cho lần mua sau, không đổi các lô quỹ đã có.
+            Thay đổi nền tảng/chủ sở hữu/mục đích sẽ áp dụng cho mọi lô CCQ thuộc tiểu khoản này.
           </p>
         )}
         <TextInput label="Tên tiểu khoản" value={draft.name} onChange={(v) => setDraft({ ...draft, name: v })} />
