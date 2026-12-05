@@ -58,6 +58,12 @@ describe('currentValuesTab', () => {
     const v = currentValuesTab(snapshot(), '2026-03-20');
     expect(v[1]![6]).toBe('Có');
   });
+
+  test('leaves out positions that use a catalog item marked as test', () => {
+    const snap = snapshot();
+    snap.catalog_items = snap.catalog_items!.map((c) => (c.id === 'c2' ? { ...c, is_test: true } : c));
+    expect(currentValuesTab(snap, '2026-03-02')).toHaveLength(1);
+  });
 });
 
 describe('mirrorSheet', () => {

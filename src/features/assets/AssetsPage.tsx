@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { matchesSearch } from '../../domain/search';
+import { formatVnd } from '../../domain/money';
 import { MaskedField } from '../../components/MaskedField';
 import { ASSET_TYPE_LABEL, CLOSE_REASON_LABEL, searchRecord, type AssetRow } from './assetRows';
 import { applyFilter, type AssetFilter, type AssetType } from './filters';
@@ -62,6 +63,7 @@ function AssetItem({ row }: { row: AssetRow }) {
         >
           {row.statusLabel}
         </span>
+        {row.isTest && <span className="shrink-0 rounded bg-violet-100 px-2 py-0.5 text-xs text-violet-800">TEST</span>}
       </div>
       <Names row={row} />
       {closed ? (
@@ -103,7 +105,9 @@ export function AssetsPage() {
 
   const shown = useMemo(
     () =>
-      applyFilter(rows ?? [], toFilter(filters)).filter((r) => matchesSearch(searchRecord(r), query)),
+      applyFilter(rows ?? [], toFilter(filters))
+        .filter((r) => (filters.test === 'all' ? true : filters.test === 'only' ? r.isTest : !r.isTest))
+        .filter((r) => matchesSearch(searchRecord(r), query)),
     [rows, filters, query],
   );
 
@@ -135,7 +139,18 @@ export function AssetsPage() {
       {error && <p className="text-red-600">Không tải được danh sách: {error.message}</p>}
       {rows && (
         <>
-          <p className="text-sm text-slate-500">{shown.length} khoản</p>
+          <p className="text-sm text-slate-500">
+            {shown.length} khoản
+            {shown.some((r) => r.valuation) && (
+              <>
+                {' · Tổng giá trị đang mở: '}
+                <b className="text-slate-900">
+                  {formatVnd(shown.reduce((s, r) => s + (r.valuation?.value ?? 0), 0))}
+                </b>
+              </>
+            )}
+            {filters.test === 'only' && ' (chỉ dữ liệu test)'}
+          </p>
           {shown.length === 0 ? (
             <p className="text-slate-500">Không có tài sản nào khớp.</p>
           ) : (

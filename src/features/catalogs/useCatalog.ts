@@ -3,7 +3,7 @@ import { supabase } from '../../lib/supabase';
 import { translateError } from '../../lib/api';
 
 export type CatalogKind = 'person' | 'purpose' | 'platform' | 'institution';
-export type CatalogItem = { id: string; name: string };
+export type CatalogItem = { id: string; name: string; is_test?: boolean };
 
 export const CATALOG_LABELS: Record<CatalogKind, string> = {
   person: 'Người',
@@ -18,7 +18,7 @@ export function useCatalog(kind: CatalogKind) {
     queryFn: async (): Promise<CatalogItem[]> => {
       const { data, error } = await supabase
         .from('catalog_items')
-        .select('id, name')
+        .select('id, name, is_test')
         .eq('kind', kind)
         .order('name');
       if (error) throw new Error(translateError(error.message));
@@ -40,6 +40,20 @@ export function useCreateCatalogItem(kind: CatalogKind) {
       return data as CatalogItem;
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ['catalog', kind] }),
+  });
+}
+
+export function useSetCatalogTest(kind: CatalogKind) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, isTest }: { id: string; isTest: boolean }) => {
+      const { error } = await supabase.from('catalog_items').update({ is_test: isTest }).eq('id', id);
+      if (error) throw new Error(translateError(error.message));
+    },
+    onSuccess: async () => {
+      await qc.invalidateQueries({ queryKey: ['catalog', kind] });
+      await qc.invalidateQueries({ queryKey: ['positions'] });
+    },
   });
 }
 

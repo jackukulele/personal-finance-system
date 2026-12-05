@@ -80,11 +80,16 @@ export function useAssetContext() {
   const ctx = useMemo<AssetContext | undefined>(() => {
     if (!ready) return undefined;
     const names = new Map<string, string>();
+    const testIds = new Set<string>();
     for (const list of [person.data, purpose.data, platform.data, institution.data]) {
-      for (const i of list ?? []) names.set(i.id, i.name);
+      for (const i of list ?? []) {
+        names.set(i.id, i.name);
+        if (i.is_test) testIds.add(i.id);
+      }
     }
     return {
       names,
+      testIds,
       subAccounts: new Map((subs.data ?? []).map((s) => [s.id, s.name])),
       quotes: quotes.data ?? [],
       rateRows: rates.data ?? new Map(),

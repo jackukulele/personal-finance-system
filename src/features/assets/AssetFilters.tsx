@@ -10,6 +10,8 @@ export type FilterState = {
   platform: string;
   sub: string;
   status: 'open' | 'closed' | 'all';
+  /** Dữ liệu test: ẩn (mặc định), chỉ test, hoặc tất cả. */
+  test: 'hide' | 'only' | 'all';
 };
 
 export const EMPTY_FILTERS: FilterState = {
@@ -21,6 +23,7 @@ export const EMPTY_FILTERS: FilterState = {
   platform: '',
   sub: '',
   status: 'open',
+  test: 'hide',
 };
 
 type Option = { id: string; name: string };
@@ -60,6 +63,11 @@ const STATUS_OPTIONS: Option[] = [
   { id: 'closed', name: 'Đã đóng' },
   { id: 'all', name: 'Tất cả' },
 ];
+const TEST_OPTIONS: Option[] = [
+  { id: 'hide', name: 'Ẩn dữ liệu test' },
+  { id: 'only', name: 'Chỉ dữ liệu test' },
+  { id: 'all', name: 'Cả thật và test' },
+];
 
 export function AssetFilters(p: {
   value: FilterState;
@@ -91,6 +99,12 @@ export function AssetFilters(p: {
         <Select label="Mục đích" value={v.purpose} onChange={(s) => set({ purpose: s })} options={c.purpose} allLabel="Tất cả" />
         <Select label="Nơi mua / nền tảng" value={v.platform} onChange={(s) => set({ platform: s })} options={c.platform} allLabel="Tất cả" />
         <Select label="Tiểu khoản quỹ" value={v.sub} onChange={(s) => set({ sub: s })} options={c.subAccounts} allLabel="Tất cả" />
+        <Select
+          label="Dữ liệu test"
+          value={v.test}
+          onChange={(s) => set({ test: s as FilterState['test'] })}
+          options={TEST_OPTIONS}
+        />
       </div>
     </details>
   );

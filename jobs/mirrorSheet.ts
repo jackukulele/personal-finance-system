@@ -61,8 +61,12 @@ export function currentValuesTab(snap: Snapshot, today: string): SheetValues {
     });
     rateRows.set(id, list);
   }
+  const testIds = new Set(
+    (snap.catalog_items ?? []).filter((c) => c.is_test === true).map((c) => String(c.id)),
+  );
   const ctx: AssetContext = {
     names,
+    testIds,
     subAccounts: new Map((snap.fund_sub_accounts ?? []).map((s) => [String(s.id), String(s.name)])),
     quotes,
     rateRows,
@@ -88,6 +92,7 @@ export function currentValuesTab(snap: Snapshot, today: string): SheetValues {
       fund_details: type === 'fund_lot' ? detail : null,
     } as unknown as RawPosition;
     const row = buildAssetRow(raw, ctx);
+    if (row.isTest) continue; // dữ liệu test không vào báo cáo
     out.push([
       row.code,
       ASSET_TYPE_LABEL[row.assetType],
