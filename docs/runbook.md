@@ -10,7 +10,7 @@ Dấu hiệu: link app không mở được; dữ liệu vẫn an toàn vì giao
 
 1. Trên máy: `npm ci`, rồi `VITE_SUPABASE_URL=... VITE_SUPABASE_ANON_KEY=... npm run build` (PowerShell: đặt `$env:...` trước).
 2. Đưa thư mục `dist` lên một nơi lưu file tĩnh khác: Netlify (kéo thả `dist`), Vercel, hoặc GitHub Pages.
-3. Phải có chuyển hướng SPA về `index.html`: `dist/_redirects` dùng được cho Netlify; Vercel cần `vercel.json` với rewrite `/(.*)` về `/index.html`; GitHub Pages cần sao `index.html` thành `404.html`.
+3. Phải có chuyển hướng SPA về `index.html`: Netlify cần file `_redirects` với dòng `/* /index.html 200`; Vercel cần `vercel.json` với rewrite `/(.*)` về `/index.html`; GitHub Pages cần sao `index.html` thành `404.html`.
 4. Supabase, Authentication, URL Configuration: đổi Site URL (và Redirect URLs) sang địa chỉ mới.
 5. Trên điện thoại gỡ biểu tượng cũ, mở link mới, "Thêm vào màn hình chính".
 
