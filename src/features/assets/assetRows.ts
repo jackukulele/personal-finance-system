@@ -39,6 +39,8 @@ export type RawPosition = {
 
 export type AssetContext = {
   names: Map<string, string>;
+  /** Id các mục danh mục đánh dấu test; tài sản dùng bất kỳ mục nào trong đó là tài sản test. */
+  testIds?: Set<string>;
   subAccounts: Map<string, string>;
   quotes: Quote[];
   rateRows: Map<string, RateRow[]>;
@@ -87,6 +89,8 @@ export type AssetRow = {
   priceKey: string | null;
   metal: string | null;
   statusLabel: string;
+  /** Dùng mục danh mục test (chủ sở hữu, người quản lý, mục đích, nền tảng): loại khỏi báo cáo. */
+  isTest: boolean;
   /** null khi đã đóng (không bao giờ định giá) hoặc không tính được. */
   valuation: Valuation | null;
   /** Bảng chi tiết (cột snake_case) cho CorrectDialog. */
@@ -216,6 +220,9 @@ export function buildAssetRow(p: RawPosition, ctx: AssetContext): AssetRow {
     priceKey: str(detail.price_key),
     metal: str(detail.metal),
     statusLabel: statusLabelOf(p.asset_type, p.status, maturityOn, ctx.today),
+    isTest: [p.legal_owner_id, p.real_owner_id, p.manager_id, p.purpose_id, p.platform_id].some(
+      (id) => id !== null && (ctx.testIds?.has(id) ?? false),
+    ),
     valuation: null,
     detail,
   };

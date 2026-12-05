@@ -4,6 +4,7 @@ import {
   useCatalog,
   useCreateCatalogItem,
   useDeleteCatalogItem,
+  useSetCatalogTest,
   type CatalogKind,
 } from './useCatalog';
 
@@ -13,6 +14,7 @@ function CatalogSection({ kind }: { kind: CatalogKind }) {
   const { data = [], isPending, error } = useCatalog(kind);
   const create = useCreateCatalogItem(kind);
   const remove = useDeleteCatalogItem(kind);
+  const setTest = useSetCatalogTest(kind);
   const [name, setName] = useState('');
   const label = CATALOG_LABELS[kind];
 
@@ -28,7 +30,7 @@ function CatalogSection({ kind }: { kind: CatalogKind }) {
     }
   }
 
-  const err = error ?? create.error ?? remove.error;
+  const err = error ?? create.error ?? remove.error ?? setTest.error;
 
   return (
     <section aria-label={label} className="mt-6">
@@ -37,7 +39,19 @@ function CatalogSection({ kind }: { kind: CatalogKind }) {
       <ul className="mt-2 divide-y divide-slate-200 rounded border border-slate-200">
         {data.map((i) => (
           <li key={i.id} className="flex items-center justify-between gap-2 p-3">
-            <span className="break-words">{i.name}</span>
+            <span className="break-words">
+              {i.name}
+              {i.is_test && <span className="ml-2 rounded bg-violet-100 px-1 text-xs text-violet-800">TEST</span>}
+            </span>
+            <span className="flex shrink-0 gap-2">
+            <button
+              type="button"
+              disabled={setTest.isPending}
+              onClick={() => setTest.mutate({ id: i.id, isTest: !i.is_test })}
+              className="min-h-11 rounded border border-slate-300 px-2 text-sm disabled:opacity-50"
+            >
+              {i.is_test ? 'Bỏ test' : 'Đánh dấu test'}
+            </button>
             <button
               type="button"
               aria-label={`Xoá ${i.name}`}
@@ -48,6 +62,7 @@ function CatalogSection({ kind }: { kind: CatalogKind }) {
             >
               Xoá
             </button>
+            </span>
           </li>
         ))}
         {!isPending && data.length === 0 && (
@@ -82,6 +97,10 @@ export function CatalogsPage() {
   return (
     <section>
       <h1 className="text-xl font-semibold">Danh mục</h1>
+      <p className="mt-1 text-sm text-slate-500">
+        Mục đánh dấu TEST: mọi tài sản dùng mục đó là dữ liệu test, mặc định bị ẩn khỏi danh sách, file CSV và
+        tab giá trị hiện tại trên Google Sheet.
+      </p>
       {KINDS.map((k) => (
         <CatalogSection key={k} kind={k} />
       ))}
