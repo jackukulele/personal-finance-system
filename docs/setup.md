@@ -30,17 +30,19 @@ Mọi biến `VITE_*` bị nhúng vào mã giao diện công khai. Vì vậy tuy
 5. **Tạo đúng 1 người dùng**: Authentication, Users, "Add user" với email + mật khẩu mạnh của bạn (tích auto-confirm). Không tạo thêm người thứ hai: job hằng ngày và `job:restore` đều từ chối chạy nếu số người dùng khác 1.
 6. Lần đăng nhập đầu tiên trong app sẽ yêu cầu đăng ký TOTP (quét mã bằng app xác thực). Mọi bảng dữ liệu chỉ cho đọc/ghi khi phiên đạt `aal2` (đã qua 2FA).
 
-## 2. Cloudflare Pages
+## 2. Cloudflare (Workers, chỉ phục vụ file tĩnh)
 
-1. Cloudflare, Workers & Pages, Create, Pages, Connect to Git, chọn repo (private).
-2. Cấu hình build:
+Giao diện Cloudflare hiện tạo mọi app theo kiểu Worker. Repo đã có `wrangler.jsonc` để Cloudflare phục vụ thư mục `dist` và chuyển mọi đường dẫn lạ về `index.html` (cần cho `BrowserRouter`).
+
+1. Cloudflare, Workers & Pages, **Create application**, From Git repository, Continue with GitHub. Chỉ cấp quyền cho repo `personal-finance-system`.
+2. Cấu hình:
    - Build command: `npm run build`
-   - Build output directory: `dist`
-   - Node version: 22 (biến `NODE_VERSION=22` nếu cần)
-3. Biến môi trường (Production): `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`. **Không** thêm service role key.
-4. Ứng dụng dùng `BrowserRouter` (đường dẫn dạng `/assets/...`), nên cần chuyển mọi đường dẫn về `index.html`. File `public/_redirects` (`/* /index.html 200`) đã có sẵn và được chép vào `dist`.
-5. Deploy, mở link `https://<ten>.pages.dev`.
-6. Quay lại Supabase, Authentication, URL Configuration: đặt Site URL là link Pages ở trên.
+   - Deploy command: `npx wrangler deploy` (mặc định)
+   - Advanced settings, **Build variables**: `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` (publishable/anon key). **Không** thêm service role / secret key.
+3. Deploy, mở link `https://<ten>.<subdomain>.workers.dev`.
+4. Quay lại Supabase, Authentication, URL Configuration: đặt Site URL là link ở trên.
+
+Lưu ý: biến `VITE_*` phải nằm ở **Build variables** (dùng lúc build), không phải biến runtime của Worker.
 
 Bản PWA: service worker chỉ lưu sẵn (precache) các file tĩnh của bản build. Không có quy tắc cache nào cho Supabase, nên dữ liệu tài chính không bao giờ nằm trong cache của trình duyệt.
 
