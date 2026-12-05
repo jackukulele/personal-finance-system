@@ -11,9 +11,9 @@
 ## 📍 Đang ở đâu?
 
 **Phase 1:** code xong, app đang chạy thật, số liệu test đã khớp, sao lưu đã khôi phục thử thành công.
-**Còn lại để chốt Phase 1:** B2 (thử tự đăng xuất) và B3 (nhập tài sản thật đang có).
+**Còn lại để chốt Phase 1:** B3, bạn tự nhập tài sản thật đang có.
 
-**Việc tiếp theo ngay bây giờ:** B3, bạn liệt kê tài sản đang có (xem hướng dẫn ở B3).
+**Việc tiếp theo ngay bây giờ:** B3 (xem hướng dẫn bên dưới).
 
 - Link app: https://personal-finance-system.ngoccuong-des.workers.dev
 - Repo: https://github.com/jackukulele/personal-finance-system
@@ -57,17 +57,17 @@
 ### B2. 👤 Thử trên điện thoại
 - [x] Thêm app vào màn hình chính (05/12/2026)
 - [x] Làm 1 thao tác thật qua giao diện (05/12/2026)
-- [ ] Để yên 30 phút → app tự đăng xuất (bạn sẽ báo lại)
+- [x] Để yên 30 phút → app tự đăng xuất (05/12/2026)
 
-### B3. 👤🤖 Nhập tài sản thật đang có
-Bạn không có dữ liệu cũ, nên **chỉ cần nhập những gì đang có hôm nay**. Không cần lịch sử từ 2016.
-- [ ] 👤 Liệt kê từng tài sản đang có, gửi Claude trong chat (viết tay cũng được). Mỗi dòng gồm:
-  - **Tiết kiệm / CCTG:** ngân hàng, ngày gửi, số tiền gốc, kỳ hạn, lãi suất, ngày đáo hạn, lãi cuối kỳ hay trả trước, chủ sở hữu
-  - **Vàng / bạc:** loại (SJC miếng, nhẫn…), ngày mua, số lượng (lượng / chỉ), tổng tiền đã trả, chủ sở hữu
-  - **Quỹ:** mã quỹ, nền tảng (F-market…), ngày mua, số CCQ, tổng tiền đã trả, chủ sở hữu
-  - Không nhớ chính xác ngày hoặc giá: ghi gần đúng, Claude tra giá thị trường ngày đó
-- [ ] 🤖 Claude nhập vào app, kèm giá lịch sử cần thiết
-- [ ] 👤 Đối chiếu với sổ / app ngân hàng của bạn
+### B3. 👤 Tự nhập tài sản thật đang có (bạn tự làm, Claude không xem dữ liệu)
+Bạn tự nhập trực tiếp trên app. Dữ liệu đi thẳng từ trình duyệt của bạn tới database (mã hoá, bắt buộc 2FA), **không đi qua Claude**.
+- [ ] Nhập từng tài sản ở **Thêm tài sản** (Tiết kiệm / CCTG / Vàng-Bạc / Quỹ)
+  - Không bắt buộc nhập số tài khoản, số hợp đồng → bỏ trống cho an toàn
+  - Tên chủ sở hữu có thể dùng biệt danh
+  - CCTG cần bảng lãi trước: **Khác › Bảng lãi CCTG**
+- [ ] Tự kiểm tra: số "Giá trị" trên app ≈ số trong app ngân hàng / sổ (lệch vài đồng do làm tròn là bình thường)
+- [ ] Nhập sai thì dùng nút **Sửa** trên tài sản đó. Mọi giao dịch có lịch sử, không mất dữ liệu.
+- [ ] Nếu số lệch hoặc không biết nhập ô nào: hỏi Claude bằng **số giả** (vd "sổ 100tr, 6 tháng, 5%, gửi 1/3") thay vì số thật
 
 > **Có mâu thuẫn với job lấy giá tự động ở Phase 2 không? Không.** Đây là hai loại dữ liệu khác nhau:
 > - *Tài sản bạn sở hữu* (gửi bao nhiêu, mua bao nhiêu, lúc nào): chỉ bạn biết, phải nhập.
