@@ -24,7 +24,7 @@ Mọi biến `VITE_*` bị nhúng vào mã giao diện công khai. Vì vậy tuy
    supabase link --project-ref <PROJECT_REF>
    supabase db push
    ```
-   Lệnh này áp toàn bộ `supabase/migrations/0001` đến `0010`.
+   Lệnh này áp toàn bộ `supabase/migrations/0001` đến `0011`. Không muốn cài CLI thì dùng `npx supabase ...` thay cho `supabase ...`.
 3. **Tắt đăng ký mới**: Authentication, Sign In / Providers (hoặc Settings), tắt "Allow new users to sign up".
 4. **Bật MFA TOTP**: Authentication, Multi-Factor (hoặc Settings, MFA), bật TOTP (Enroll + Verify).
 5. **Tạo đúng 1 người dùng**: Authentication, Users, "Add user" với email + mật khẩu mạnh của bạn (tích auto-confirm). Không tạo thêm người thứ hai: job hằng ngày và `job:restore` đều từ chối chạy nếu số người dùng khác 1.
