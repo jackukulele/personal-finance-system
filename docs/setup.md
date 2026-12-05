@@ -87,6 +87,8 @@ Job lỗi làm workflow đỏ và GitHub gửi email cảnh báo. Hãy bật th�
 
 ## 6. Danh sách nghiệm thu (làm thủ công, đánh dấu từng mục)
 
+> Trạng thái hiện tại của dự án và việc cần làm tiếp: xem [CHECKLIST.md](CHECKLIST.md).
+
 - [ ] 1. `npm run build` thành công và `dist/` có `manifest.webmanifest`, `sw.js`.
 - [ ] 2. Deploy xong. Trên điện thoại: mở link, "Thêm vào màn hình chính", mở từ biểu tượng (chạy toàn màn hình), đăng nhập + 2FA, tạo 1 sổ tiết kiệm, bán một phần, thấy cả hai trong danh sách.
 - [ ] 3. Mở link bằng trình duyệt ẩn danh khi chưa đăng nhập: không thấy dữ liệu. Gọi REST Supabase chỉ với anon key, không có phiên (ví dụ `curl "<SUPABASE_URL>/rest/v1/positions?select=*" -H "apikey: <ANON_KEY>" -H "Authorization: Bearer <ANON_KEY>"`): kết quả là lỗi quyền hoặc `[]`, 0 dòng. Lặp lại với bảng `bank_accounts` và `transactions`.
