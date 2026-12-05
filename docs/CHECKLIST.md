@@ -77,7 +77,7 @@ Bạn không có dữ liệu cũ, nên **chỉ cần nhập những gì đang c�
 *Vì sao cần:* bản sao lưu chưa từng khôi phục thử thì chưa chắc dùng được. Bước này giống diễn tập cứu hoả: giả sử mất database, xem có dựng lại được đủ dữ liệu không.
 - [x] Tạo project Supabase thử `pf-restore-test`, áp đủ 13 migration
 - [x] Tạo bản sao lưu bằng đúng code của job hằng ngày, nạp vào project thử: **17/17 bảng khớp từng dòng** (528 dòng)
-- [ ] 🤖 Xoá project thử (nó chứa bản sao dữ liệu của bạn), chờ bạn đồng ý
+- [x] Đã xoá project thử (05/12/2026)
 
 **Xong B1 → B4 = chốt Phase 1.** 🎉
 
