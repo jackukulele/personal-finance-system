@@ -37,18 +37,39 @@ export function BankAccountsPage() {
   const [accountNo, setAccountNo] = useState('');
   const [note, setNote] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
+
+  function resetForm() {
+    setEditingId(null);
+    setNickname('');
+    setBin(BANKS[0].bin);
+    setHolder('');
+    setAccountNo('');
+    setNote('');
+    setFormError(null);
+  }
+
+  function startEdit(a: Account) {
+    setEditingId(a.id);
+    setNickname(a.nickname);
+    setBin(a.bank_bin);
+    setHolder(a.holder_name ?? '');
+    setAccountNo(a.account_no);
+    setNote(a.note ?? '');
+    setFormError(null);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
 
   const refresh = () => qc.invalidateQueries({ queryKey: ['bank_accounts'] });
   const add = useMutation({
-    mutationFn: async (row: Omit<Account, 'id'>) => {
-      const { error } = await supabase.from('bank_accounts').insert(row);
+    mutationFn: async ({ row, id }: { row: Omit<Account, 'id'>; id: string | null }) => {
+      const { error } = id
+        ? await supabase.from('bank_accounts').update(row).eq('id', id)
+        : await supabase.from('bank_accounts').insert(row);
       if (error) throw new Error(translateError(error.message));
     },
     onSuccess: async () => {
-      setNickname('');
-      setHolder('');
-      setAccountNo('');
-      setNote('');
+      resetForm();
       await refresh();
     },
   });
@@ -67,11 +88,14 @@ export function BankAccountsPage() {
     if (!nickname.trim()) return setFormError('Cần nhập tên gợi nhớ');
     if (!/^\d+$/.test(no)) return setFormError('Số tài khoản chỉ được gồm chữ số');
     add.mutate({
-      nickname: nickname.trim(),
-      bank_bin: bin,
-      holder_name: holder.trim() || null,
-      account_no: no,
-      note: note.trim() || null,
+      id: editingId,
+      row: {
+        nickname: nickname.trim(),
+        bank_bin: bin,
+        holder_name: holder.trim() || null,
+        account_no: no,
+        note: note.trim() || null,
+      },
     });
   }
 
@@ -91,6 +115,7 @@ export function BankAccountsPage() {
     <section>
       <h1 className="text-xl font-semibold">Danh bạ QR</h1>
       <form onSubmit={onSubmit} className="mt-3 flex flex-col gap-3">
+        {editingId && <h2 className="font-semibold">Sửa tài khoản</h2>}
         <label className="flex flex-col gap-1 text-sm">
           Tên gợi nhớ
           <input value={nickname} onChange={(e) => setNickname(e.target.value)} className={input} />
@@ -118,8 +143,13 @@ export function BankAccountsPage() {
           <input value={note} onChange={(e) => setNote(e.target.value)} className={input} />
         </label>
         <button type="submit" disabled={add.isPending} className="min-h-11 rounded bg-slate-900 text-white disabled:opacity-50">
-          Thêm tài khoản
+          {editingId ? 'Lưu thay đổi' : 'Thêm tài khoản'}
         </button>
+        {editingId && (
+          <button type="button" onClick={resetForm} className="min-h-11 rounded border border-slate-300">
+            Huỷ
+          </button>
+        )}
       </form>
 
       {error && (
@@ -161,9 +191,19 @@ export function BankAccountsPage() {
               </button>
               <button
                 type="button"
+                onClick={() => startEdit(a)}
+                className="min-h-11 flex-1 rounded border border-slate-300"
+              >
+                Sửa
+              </button>
+              <button
+                type="button"
                 disabled={remove.isPending}
                 onClick={() => {
-                  if (window.confirm(`Xoá tài khoản "${a.nickname}"?`)) remove.mutate(a.id);
+                  if (window.confirm(`Xoá tài khoản "${a.nickname}"?`)) {
+                    remove.mutate(a.id);
+                    if (editingId === a.id) resetForm();
+                  }
                 }}
                 className="min-h-11 flex-1 rounded border border-slate-300 disabled:opacity-50"
               >
