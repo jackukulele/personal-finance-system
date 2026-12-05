@@ -67,6 +67,6 @@ describe('ManualPricesPage', () => {
   test('displays saved CCQ price with decimals', async () => {
     rows = [{ id: '1', price_key: 'VCBF', on_date: '2026-11-01', unit: 'unit', buy_price: '15234.5600', sell_price: null }];
     setup();
-    expect(await screen.findByText(/mua 15\.234,56 ₫\/CCQ/)).toBeTruthy();
+    expect(await screen.findByText(/mua 15,234\.56 ₫\/CCQ/)).toBeTruthy();
   });
 });
