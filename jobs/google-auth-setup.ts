@@ -49,6 +49,15 @@ async function main(): Promise<void> {
 
   const { tokens } = await client.getToken(code);
   if (!tokens.refresh_token) throw new Error('Google không trả refresh token; thu hồi quyền của app rồi chạy lại.');
+  if (process.env.TOKEN_TO_CLIPBOARD === '1' && process.platform === 'win32') {
+    // Chép thẳng vào clipboard để token không nằm trên màn hình hay lịch sử terminal.
+    const { spawnSync } = await import('node:child_process');
+    const r = spawnSync('clip', { input: tokens.refresh_token });
+    if (r.status === 0) {
+      console.log('Đã chép GOOGLE_REFRESH_TOKEN vào clipboard. Dán (Ctrl+V) vào GitHub Secrets ngay.');
+      return;
+    }
+  }
   console.log('GOOGLE_REFRESH_TOKEN (chép vào GitHub Secrets, đừng lưu vào file):\n\n' + tokens.refresh_token + '\n');
 }
 
