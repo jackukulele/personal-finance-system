@@ -39,6 +39,19 @@ export function parseQuantity(s: string): number {
   return Number(sign + digits + (dec !== undefined ? '.' + dec : ''));
 }
 
+/**
+ * Số lượng gõ tay trong form: như parseQuantity, nhưng chấp nhận thêm dấu `.` thập phân
+ * khi không thể là phân cách nghìn ("28.37", "88105.57", "5.5"). "1.500" vẫn là 1500.
+ * Import CSV vẫn dùng parseQuantity (chặt).
+ */
+export function parseQuantityInput(s: string): number {
+  const t = s.trim();
+  if (/^-?\d+\.\d+$/.test(t) && !/^-?\d{1,3}(?:\.\d{3})+$/.test(t)) {
+    return parseQuantity(t.replace('.', ','));
+  }
+  return parseQuantity(t);
+}
+
 /** Định dạng VND dạng `1.500.000 ₫` (khoảng trắng thường trước ₫). */
 export function formatVnd(n: number): string {
   const abs = String(Math.abs(Math.round(n)));

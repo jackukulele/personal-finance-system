@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '../../lib/supabase';
 import { api, translateError } from '../../lib/api';
-import { parseQuantity } from '../../domain/money';
+import { parseQuantityInput } from '../../domain/money';
 import { validateRateRows, type RateRow } from '../../domain/cd';
 
 type DbRow = { unit: 'day' | 'month'; from_n: number; to_n: number; annual_rate: number | string };
@@ -46,7 +46,7 @@ function parseRows(rows: FormRow[]): { parsed: RateRow[]; errors: string[] } {
       ) {
         throw new Error('khoảng không hợp lệ');
       }
-      const pct = parseQuantity(r.rate);
+      const pct = parseQuantityInput(r.rate);
       if (pct < 0) throw new Error('lãi suất không hợp lệ');
       parsed.push({ unit: r.unit, fromN, toN, annualRate: Math.round(pct * 1000) / 100000 });
     } catch {

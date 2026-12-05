@@ -24,19 +24,23 @@ export function SubAccountsPage() {
   const platforms = useCatalog('platform');
   const people = useCatalog('person');
   const [draft, setDraft] = useState<Draft>(empty());
+  const [editingId, setEditingId] = useState<string | null>(null);
   const nameOf = (items: { id: string; name: string }[] | undefined, id?: string | null) =>
     items?.find((i) => i.id === id)?.name;
 
-  const create = useMutation({
-    mutationFn: async (d: Draft) => {
-      const { error } = await supabase.from('fund_sub_accounts').insert({
+  const save = useMutation({
+    mutationFn: async ({ d, id }: { d: Draft; id: string | null }) => {
+      const row = {
         name: d.name.trim(),
         platform_id: d.platformId,
         legal_owner_id: d.legalOwnerId,
         real_owner_id: d.realOwnerId,
         manager_id: d.managerId,
         purpose_id: d.purposeId,
-      });
+      };
+      const { error } = id
+        ? await supabase.from('fund_sub_accounts').update(row).eq('id', id)
+        : await supabase.from('fund_sub_accounts').insert(row);
       if (error) throw new Error(translateError(error.message));
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ['fund_sub_accounts'] }),
@@ -46,8 +50,13 @@ export function SubAccountsPage() {
 
   async function submit() {
     if (issues.length > 0) return;
-    const ok = await guard.run(() => create.mutateAsync(draft));
-    if (ok) setDraft(empty());
+    const ok = await guard.run(() => save.mutateAsync({ d: draft, id: editingId }));
+    if (ok) cancelEdit();
+  }
+
+  function cancelEdit() {
+    setEditingId(null);
+    setDraft(empty());
   }
 
   return (
@@ -58,11 +67,30 @@ export function SubAccountsPage() {
       {subs.data?.length === 0 && <p className="text-slate-500">Chưa có tiểu khoản nào</p>}
       <ul className="divide-y divide-slate-200 rounded border border-slate-200">
         {subs.data?.map((s) => (
-          <li key={s.id} className="p-3">
-            <div className="font-medium">{s.name}</div>
-            <div className="text-sm text-slate-500">
-              {[nameOf(platforms.data, s.platform_id), nameOf(people.data, s.real_owner_id)].filter(Boolean).join(' · ')}
+          <li key={s.id} className="flex items-center justify-between gap-3 p-3">
+            <div>
+              <div className="font-medium">{s.name}</div>
+              <div className="text-sm text-slate-500">
+                {[nameOf(platforms.data, s.platform_id), nameOf(people.data, s.real_owner_id)].filter(Boolean).join(' · ')}
+              </div>
             </div>
+            <button
+              type="button"
+              className="min-h-11 rounded border border-slate-300 px-3 text-sm"
+              onClick={() => {
+                setEditingId(s.id);
+                setDraft({
+                  name: s.name,
+                  platformId: s.platform_id ?? null,
+                  legalOwnerId: s.legal_owner_id ?? null,
+                  realOwnerId: s.real_owner_id ?? null,
+                  managerId: s.manager_id ?? null,
+                  purposeId: s.purpose_id ?? null,
+                });
+              }}
+            >
+              Sửa
+            </button>
           </li>
         ))}
       </ul>
@@ -73,7 +101,12 @@ export function SubAccountsPage() {
         }}
         className="flex flex-col gap-3"
       >
-        <h2 className="font-semibold">Thêm tiểu khoản</h2>
+        <h2 className="font-semibold">{editingId ? 'Sửa tiểu khoản' : 'Thêm tiểu khoản'}</h2>
+        {editingId && (
+          <p className="text-sm text-slate-500">
+            Đổi chủ sở hữu/nền tảng chỉ áp dụng cho lần mua sau, không đổi các lô quỹ đã có.
+          </p>
+        )}
         <TextInput label="Tên tiểu khoản" value={draft.name} onChange={(v) => setDraft({ ...draft, name: v })} />
         <CatalogSelect kind="platform" allowCreate value={draft.platformId} onChange={(v) => setDraft({ ...draft, platformId: v })} />
         <CatalogSelect kind="person" label="Chủ sở hữu pháp lý" allowCreate value={draft.legalOwnerId} onChange={(v) => setDraft({ ...draft, legalOwnerId: v })} />
@@ -82,7 +115,12 @@ export function SubAccountsPage() {
         <CatalogSelect kind="purpose" allowCreate value={draft.purposeId} onChange={(v) => setDraft({ ...draft, purposeId: v })} />
         <Issues issues={issues} />
         <ErrorText error={guard.error} />
-        <SubmitButton label="Thêm tiểu khoản" disabled={issues.length > 0} pending={guard.pending} />
+        <SubmitButton label={editingId ? 'Lưu thay đổi' : 'Thêm tiểu khoản'} disabled={issues.length > 0} pending={guard.pending} />
+        {editingId && (
+          <button type="button" onClick={cancelEdit} className="min-h-11 rounded border border-slate-300 px-4">
+            Huỷ
+          </button>
+        )}
       </form>
     </section>
   );

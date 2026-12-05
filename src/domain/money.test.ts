@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { parseVnd, parseQuantity, formatVnd, toNum } from './money';
+import { parseVnd, parseQuantity, parseQuantityInput, formatVnd, toNum } from './money';
 
 describe('parseVnd', () => {
   it('parses dotted and comma-grouped amounts with currency marks', () => {
@@ -87,5 +87,21 @@ describe('toNum', () => {
   });
   it('throws on non-numeric strings', () => {
     expect(() => toNum('abc')).toThrow();
+  });
+});
+
+describe('parseQuantityInput', () => {
+  it('accepts a dot decimal when it cannot be a thousands separator', () => {
+    expect(parseQuantityInput('28.37')).toBe(28.37);
+    expect(parseQuantityInput('88105.57')).toBe(88105.57);
+    expect(parseQuantityInput('5.5')).toBe(5.5);
+    expect(parseQuantityInput('28,37')).toBe(28.37);
+  });
+  it('keeps dot as thousands separator when grouped by 3', () => {
+    expect(parseQuantityInput('1.500')).toBe(1500);
+    expect(parseQuantityInput('1.234,25')).toBe(1234.25);
+  });
+  it('still rejects mixed forms', () => {
+    expect(() => parseQuantityInput('1,234.5')).toThrow();
   });
 });

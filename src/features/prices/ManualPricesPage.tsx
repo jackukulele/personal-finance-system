@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '../../lib/supabase';
 import { api, translateError } from '../../lib/api';
-import { parseQuantity, parseVnd } from '../../domain/money';
+import { parseQuantityInput, parseVnd } from '../../domain/money';
 import { todayVN } from '../../domain/dates';
 
 type Unit = 'luong' | 'chi' | 'gram' | 'kg' | 'unit';
@@ -31,10 +31,9 @@ const money = (v: number | string, unit: Unit) =>
 
 function parsePrice(s: string, unit: Unit): number {
   if (unit !== 'unit') return parseVnd(s);
-  const t = s.trim();
-  const dec = /,(\d+)$/.exec(t);
-  if (dec && dec[1].length > 4) throw new Error('Giá tối đa 4 chữ số thập phân');
-  return parseQuantity(t);
+  const n = parseQuantityInput(s);
+  if (Math.round(n * 1e4) / 1e4 !== n) throw new Error('Giá tối đa 4 chữ số thập phân');
+  return n;
 }
 
 export function ManualPricesPage() {
