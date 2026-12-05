@@ -6,6 +6,7 @@ import { CatalogSelect } from '../../../components/CatalogSelect';
 import { todayVN } from '../../../domain/dates';
 import { formatVnd } from '../../../domain/money';
 import { useSubAccounts } from '../../funds/useSubAccounts';
+import { useCatalog } from '../../catalogs/useCatalog';
 import { fundBuySchema } from '../schemas';
 import {
   ErrorText, Field, Issues, MoneyInput, QtyInput, SubmitButton, TextInput,
@@ -18,6 +19,11 @@ export function FundBuyForm() {
   const guard = useSubmitGuard();
   const subs = useSubAccounts();
   const [subId, setSubId] = useState('');
+  const platforms = useCatalog('platform');
+  const people = useCatalog('person');
+  const selected = subs.data?.find((s) => s.id === subId);
+  const nameOf = (items: { id: string; name: string }[] | undefined, id?: string | null) =>
+    id ? items?.find((i) => i.id === id)?.name : undefined;
   const [date, setDate] = useState(todayVN());
   const [fundCode, setFundCode] = useState('');
   const [units, setUnits] = useState('');
@@ -73,7 +79,15 @@ export function FundBuyForm() {
         hint={
           <>
             {subs.data?.length === 0 ? 'Chưa có tiểu khoản. ' : null}
-            <Link to="/more/funds" className="text-sky-700 underline">+ Tạo tiểu khoản</Link>
+            {selected ? (
+              <>
+                Nền tảng: <b>{nameOf(platforms.data, selected.platform_id) ?? 'chưa đặt'}</b>
+                {' · Chủ sở hữu: '}
+                {nameOf(people.data, selected.real_owner_id ?? selected.legal_owner_id) ?? 'chưa đặt'}
+                {' (lấy theo tiểu khoản). '}
+              </>
+            ) : null}
+            <Link to="/more/funds" className="text-sky-700 underline">{selected ? 'Sửa / tạo tiểu khoản' : '+ Tạo tiểu khoản'}</Link>
           </>
         }
       >
