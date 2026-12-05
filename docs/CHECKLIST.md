@@ -110,5 +110,7 @@ Bạn tự nhập trực tiếp trên app. Dữ liệu đi thẳng từ trình d
 | Xem job sao lưu | GitHub › Actions › `daily` |
 | Thêm giá vàng / NAV | App › Khác › Giá nhập tay |
 | Đánh dấu dữ liệu test | App › Khác › Danh mục › "Đánh dấu test" |
+| Cấu trúc database (bảng, khoá, kiểu dữ liệu) | [docs/SCHEMA.md](SCHEMA.md) |
+| Google Sheet bản sao (cập nhật 08:00) | https://docs.google.com/spreadsheets/d/120yc-uLsyUqf4JvV4YmFFR-tPAjyBRpU7i6aZyABuQ0/edit |
 | Hướng dẫn cài đặt đầy đủ | [docs/setup.md](setup.md) |
 | Xử lý sự cố, khôi phục | [docs/runbook.md](runbook.md) |
