@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { api } from '../../../lib/api';
 import { CatalogSelect } from '../../../components/CatalogSelect';
@@ -68,7 +68,15 @@ export function FundBuyForm() {
       }}
       className="flex flex-col gap-3"
     >
-      <Field label="Tiểu khoản" hint={subs.data?.length === 0 ? 'Chưa có tiểu khoản, hãy tạo ở Khác › Tiểu khoản quỹ' : undefined}>
+      <Field
+        label="Tiểu khoản"
+        hint={
+          <>
+            {subs.data?.length === 0 ? 'Chưa có tiểu khoản. ' : null}
+            <Link to="/more/funds" className="text-sky-700 underline">+ Tạo tiểu khoản</Link>
+          </>
+        }
+      >
         {(id) => (
           <select id={id} value={subId} onChange={(e) => setSubId(e.target.value)} className={inputCls}>
             <option value="">{subs.isPending ? 'Đang tải…' : 'Chọn tiểu khoản'}</option>
