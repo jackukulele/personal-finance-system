@@ -85,7 +85,7 @@ describe('fmtPercent', () => {
     for (const r of [0.0475, 0.05125, 0.065, 0.05, 0, 0.1]) {
       expect(tryPercent(fmtPercent(r))).toBe(r);
     }
-    expect(fmtPercent(0.0475)).toBe('4,75');
+    expect(fmtPercent(0.0475)).toBe('4.75');
     expect(fmtPercent(0.05)).toBe('5');
   });
 });

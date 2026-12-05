@@ -19,15 +19,15 @@ export function tryParse(fn: (s: string) => number, s: string): number | undefin
 }
 export const tryVnd = (s: string) => tryParse(parseVnd, s);
 export const tryQty = (s: string) => tryParse(parseQuantityInput, s);
-/** "5,5" or "5.5" (% per year) -> 0.055, exact to 5 decimals. */
+/** "5.5" or "5,5" (% per year) -> 0.055, exact to 5 decimals. */
 export const tryPercent = (s: string) =>
   tryParse((t) => Math.round(parseQuantityInput(t) * 1000) / 100000, s);
 
 export const decimalsOk = (n: number, d: number) => Math.round(n * 10 ** d) / 10 ** d === n;
 /** Rate fraction -> percent text that round-trips exactly through tryPercent (numeric(7,5)). */
 export const fmtPercent = (rate: number) => fmtQty(Math.round(rate * 100000) / 1000);
-export const fmtQty = (n: number) => String(n).replace('.', ',');
-export const fmtNum = (n: number) => n.toLocaleString('vi-VN', { maximumFractionDigits: 6 });
+export const fmtQty = (n: number) => String(n);
+export const fmtNum = (n: number) => n.toLocaleString('en-US', { maximumFractionDigits: 6 });
 
 /** Blocks double submit (ref guard) and exposes pending + translated error. */
 export function useSubmitGuard() {

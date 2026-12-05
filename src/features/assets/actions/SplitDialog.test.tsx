@@ -43,7 +43,7 @@ describe('SplitDialog', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Thêm phần' }));
     fireEvent.change(qty(1), { target: { value: '60000000' } });
     fireEvent.change(qty(2), { target: { value: '30000000' } });
-    expect(screen.getByText(/Còn lệch 10\.000\.000 ₫/)).toBeTruthy();
+    expect(screen.getByText(/Còn lệch 10,000,000 ₫/)).toBeTruthy();
     expect(submit().disabled).toBe(true);
     fireEvent.change(qty(2), { target: { value: '40000000' } });
     expect(screen.getByText(/Khớp số còn lại/)).toBeTruthy();

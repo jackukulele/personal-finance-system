@@ -69,11 +69,11 @@ describe('parseQuantity', () => {
 });
 
 describe('formatVnd', () => {
-  it('formats with dot separators and a regular space before ₫', () => {
-    expect(formatVnd(1500000)).toBe('1.500.000 ₫');
-    expect(formatVnd(1000000)).toBe('1.000.000 ₫');
+  it('formats with comma separators and a regular space before ₫', () => {
+    expect(formatVnd(1500000)).toBe('1,500,000 ₫');
+    expect(formatVnd(1000000)).toBe('1,000,000 ₫');
     expect(formatVnd(0)).toBe('0 ₫');
-    expect(formatVnd(-1500000)).toBe('-1.500.000 ₫');
+    expect(formatVnd(-1500000)).toBe('-1,500,000 ₫');
   });
 });
 
@@ -97,11 +97,16 @@ describe('parseQuantityInput', () => {
     expect(parseQuantityInput('5.5')).toBe(5.5);
     expect(parseQuantityInput('28,37')).toBe(28.37);
   });
-  it('keeps dot as thousands separator when grouped by 3', () => {
-    expect(parseQuantityInput('1.500')).toBe(1500);
+  it('reads international thousands and Vietnamese forms that are unambiguous', () => {
+    expect(parseQuantityInput('1.500')).toBe(1.5);
+    expect(parseQuantityInput('1,500')).toBe(1500);
+    expect(parseQuantityInput('1,234.5')).toBe(1234.5);
+    expect(parseQuantityInput('1.234.567')).toBe(1234567);
     expect(parseQuantityInput('1.234,25')).toBe(1234.25);
   });
-  it('still rejects mixed forms', () => {
-    expect(() => parseQuantityInput('1,234.5')).toThrow();
+  it('rejects malformed numbers', () => {
+    expect(() => parseQuantityInput('1,23.4')).toThrow();
+    expect(() => parseQuantityInput('1.2.3')).toThrow();
+    expect(() => parseQuantityInput('abc')).toThrow();
   });
 });

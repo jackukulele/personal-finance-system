@@ -31,9 +31,9 @@ const submit = () => screen.getByRole('button', { name: 'Tái tục' }) as HTMLB
 afterEach(cleanup);
 
 describe('RolloverDialog', () => {
-  test('prefills the rate exactly (4,75) and is submittable for a matured postpaid savings', () => {
+  test('prefills the rate exactly (4.75) and is submittable for a matured postpaid savings', () => {
     setup();
-    expect((screen.getByLabelText('Lãi suất mới (%/năm)') as HTMLInputElement).value).toBe('4,75');
+    expect((screen.getByLabelText('Lãi suất mới (%/năm)') as HTMLInputElement).value).toBe('4.75');
     expect(submit().disabled).toBe(false);
   });
   test('refuses non-postpaid savings', () => {

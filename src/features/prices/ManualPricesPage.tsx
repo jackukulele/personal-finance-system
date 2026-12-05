@@ -26,8 +26,8 @@ const UNIT_LABELS: Record<Unit, string> = {
 /** Tiền kim loại: số nguyên VND; giá CCQ (unit): tối đa 4 chữ số thập phân. */
 const money = (v: number | string, unit: Unit) =>
   unit === 'unit'
-    ? Number(v).toLocaleString('vi-VN', { maximumFractionDigits: 4 })
-    : Math.round(Number(v)).toLocaleString('vi-VN');
+    ? Number(v).toLocaleString('en-US', { maximumFractionDigits: 4 })
+    : Math.round(Number(v)).toLocaleString('en-US');
 
 function parsePrice(s: string, unit: Unit): number {
   if (unit !== 'unit') return parseVnd(s);

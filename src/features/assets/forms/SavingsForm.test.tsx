@@ -42,7 +42,7 @@ describe('SavingsForm', () => {
     type('Tiền gốc', '100.000.000');
     type('Kỳ hạn (tháng)', '12');
     type('Lãi suất (%/năm)', '5,5');
-    expect(screen.getByText(/Nhận khi đáo hạn: 105\.500\.000 ₫/)).toBeTruthy();
+    expect(screen.getByText(/Nhận khi đáo hạn: 105,500,000 ₫/)).toBeTruthy();
     expect((screen.getByLabelText('Ngày đáo hạn') as HTMLInputElement).value).toBe('2027-01-01');
     expect(submit.disabled).toBe(false);
     fireEvent.click(submit);
@@ -69,6 +69,6 @@ describe('SavingsForm', () => {
     fireEvent.change(screen.getByLabelText('Hình thức trả lãi'), { target: { value: 'prepaid_spent' } });
     expect((screen.getByRole('button', { name: 'Lưu tiết kiệm' }) as HTMLButtonElement).disabled).toBe(true);
     type('Lãi trả trước', '2000000');
-    expect(screen.getByText(/chỉ gốc, lãi đã trả trước\): 100\.000\.000 ₫/)).toBeTruthy();
+    expect(screen.getByText(/chỉ gốc, lãi đã trả trước\): 100,000,000 ₫/)).toBeTruthy();
   });
 });

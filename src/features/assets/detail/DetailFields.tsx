@@ -36,7 +36,7 @@ export function DetailFields({ row }: { row: AssetRow }) {
       {row.maturityOn && <Item label="Ngày đáo hạn">{row.maturityOn}</Item>}
       {row.termMonths !== null && <Item label="Kỳ hạn">{row.termMonths} tháng</Item>}
       {row.annualRate !== null && (
-        <Item label="Lãi suất">{String(Math.round(row.annualRate * 100000) / 1000).replace('.', ',')}%/năm</Item>
+        <Item label="Lãi suất">{String(Math.round(row.annualRate * 100000) / 1000)}%/năm</Item>
       )}
       {row.interestMode && <Item label="Hình thức trả lãi">{MODE_LABEL[row.interestMode]}</Item>}
       <Item label={qtyAsset ? 'Số lượng ban đầu' : 'Tiền gốc ban đầu'}>

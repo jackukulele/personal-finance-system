@@ -10,7 +10,7 @@ type DbTable = { id: string; name: string; rate_table_rows: DbRow[] };
 type FormRow = { unit: 'day' | 'month'; from: string; to: string; rate: string };
 
 const fmtRate = (r: number | string) =>
-  String(Math.round(Number(r) * 100000) / 1000).replace('.', ',');
+  String(Math.round(Number(r) * 100000) / 1000);
 const unitLabel = (u: 'day' | 'month') => (u === 'day' ? 'ngày' : 'tháng');
 const emptyRow = (): FormRow => ({ unit: 'month', from: '', to: '', rate: '' });
 
@@ -51,7 +51,7 @@ function parseRows(rows: FormRow[]): { parsed: RateRow[]; errors: string[] } {
       parsed.push({ unit: r.unit, fromN, toN, annualRate: Math.round(pct * 1000) / 100000 });
     } catch {
       errors.push(
-        `Dòng ${i + 1}: nhập chưa hợp lệ (từ, đến là số nguyên ≥ 0; lãi suất là số, vd 5,5)`,
+        `Dòng ${i + 1}: nhập chưa hợp lệ (từ, đến là số nguyên ≥ 0; lãi suất là số, vd 5.5)`,
       );
     }
   });

@@ -124,7 +124,7 @@ describe('AssetsPage', () => {
   test('valuation reads latest_prices (not the raw prices table)', async () => {
     setup();
     const row = (await screen.findByText('V-002')).closest('li')!;
-    await waitFor(() => expect(within(row).getByTestId('row-value').textContent).toContain('3.750.000 ₫'));
+    await waitFor(() => expect(within(row).getByTestId('row-value').textContent).toContain('3,750,000 ₫'));
   });
 
   test('search is diacritics-insensitive and matches catalog names', async () => {

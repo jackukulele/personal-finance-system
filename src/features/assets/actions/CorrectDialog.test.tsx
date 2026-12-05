@@ -94,7 +94,7 @@ describe('CorrectDialog', () => {
       assetType: 'savings',
       detail: { account_no: null, maturity_on: '2027-01-01', annual_rate: 0.0475 },
     });
-    expect((screen.getByLabelText('Lãi suất (%/năm)') as HTMLInputElement).value).toBe('4,75');
+    expect((screen.getByLabelText('Lãi suất (%/năm)') as HTMLInputElement).value).toBe('4.75');
     fireEvent.change(screen.getByLabelText('Ghi chú'), { target: { value: 'x' } });
     fireEvent.change(screen.getByLabelText('Lý do sửa'), { target: { value: 'r' } });
     fireEvent.click(screen.getByRole('button', { name: 'Sửa' }));
